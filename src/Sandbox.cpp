@@ -39,6 +39,15 @@ double Distance(pxPoint a, pxPoint b) {
     return std::hypot(a.x - b.x, a.y - b.y);
 }
 
+// How far `p` lies from the segment from `a` to `b`.
+double DistanceToSegment(pxPoint p, pxPoint a, pxPoint b) {
+    const double dx = b.x - a.x;
+    const double dy = b.y - a.y;
+    const double length2 = dx * dx + dy * dy;
+    const double t = length2 > 0.0 ? std::clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / length2, 0.0, 1.0) : 0.0;
+    return Distance(p, pxPoint(a.x + dx * t, a.y + dy * t));
+}
+
 // A straight line as a quad, `width` wide, in world units.
 void Line(pixie::ShapeRenderer& shapes, pxPoint a, pxPoint b, double width, pxColorRgba color) {
     const double length = Distance(a, b);
@@ -92,6 +101,7 @@ pxPoint Sandbox::Snap(pxPoint world) {
 
 void Sandbox::Reset() {
     selection_.clear();
+    bend_.reset();
     wiringFrom_ = {};
     bends_.clear();
     pressed_ = {};
@@ -108,6 +118,27 @@ std::vector<pixie::Entity> Sandbox::Selection(pixie::World& world) const {
         }
     }
     return alive;
+}
+
+std::vector<pixie::Entity> Sandbox::SelectedWires(pixie::World& world) const {
+    std::vector<pixie::Entity> alive;
+    for (const entt::entity id : selection_) {
+        if (world.Registry().valid(id) && world.Registry().all_of<Wire>(id)) {
+            alive.push_back(world.Wrap(id));
+        }
+    }
+    return alive;
+}
+
+std::optional<BendRef> Sandbox::SelectedBend() const {
+    if (!bend_ || !bend_->wire.IsAlive() || std::find(selection_.begin(), selection_.end(), bend_->wire.Id()) == selection_.end()) {
+        return std::nullopt;
+    }
+    const auto* wire = bend_->wire.TryGet<Wire>();
+    if (wire == nullptr || bend_->index >= wire->bends.size()) {
+        return std::nullopt;
+    }
+    return bend_;
 }
 
 void Sandbox::Say(pixie::World& world, std::string message) {
@@ -162,6 +193,64 @@ pixie::Entity Sandbox::PieceAt(pixie::World& world, const pixie::Camera2D& camer
             }
         });
     return found;
+}
+
+pixie::Entity Sandbox::WireAt(pixie::World& world, const pixie::Camera2D& camera, pxPoint cursor) {
+    pixie::Entity found;
+    double nearest = kWireReach;
+    world.Each<const Wire, const pixie::Path>([&](pixie::Entity entity, const Wire&, const pixie::Path& path) {
+        for (std::size_t i = 0; i + 1 < path.points.size(); ++i) {
+            const double d = DistanceToSegment(cursor, camera.WorldToScreen(path.points[i]), camera.WorldToScreen(path.points[i + 1]));
+            if (d <= nearest) {
+                nearest = d;
+                found = entity;
+            }
+        }
+    });
+    return found;
+}
+
+std::optional<BendRef> Sandbox::BendAt(pixie::World& world, const pixie::Camera2D& camera, pxPoint cursor) const {
+    std::optional<BendRef> best;
+    double nearest = kPinReach;
+    for (const pixie::Entity wire : SelectedWires(world)) {
+        const std::vector<pxPoint>& bends = wire.Get<Wire>().bends;
+        for (std::size_t i = 0; i < bends.size(); ++i) {
+            const double d = Distance(camera.WorldToScreen(bends[i]), cursor);
+            if (d <= nearest) {
+                nearest = d;
+                best = BendRef{wire, i};
+            }
+        }
+    }
+    return best;
+}
+
+bool Sandbox::Select(entt::entity id, bool shift) {
+    const bool selected = std::find(selection_.begin(), selection_.end(), id) != selection_.end();
+    if (shift && selected) {
+        std::erase(selection_, id);
+        return false;
+    }
+    if (!selected) {
+        if (!shift) {
+            selection_.clear();
+        }
+        selection_.push_back(id);
+    }
+    return true;
+}
+
+void Sandbox::Unwire(pixie::World& world, const pixie::Camera2D& camera) {
+    const std::optional<PinRef> pin = PinAt(world, camera, cursor_);
+    if (!pin || pin->output) {
+        return;
+    }
+    if (pixie::Entity wire = WireInto(world, pin->piece, pin->index)) {
+        std::erase(selection_, wire.Id());
+        RemoveWire(world, wire);
+        Say(world, "Wire removed.");
+    }
 }
 
 bool Sandbox::Accepts(pixie::World& world, const PinRef& input) {
@@ -219,11 +308,15 @@ void Sandbox::Update(pixie::World& world, const pixie::Camera2D& camera, const p
         CancelWiring();
     }
     Keys(world, input);
+    // A right click cancels the wire being drawn, else puts the chosen piece down, else removes the wire
+    // into the input under the cursor.
     if (input.WasPressed(pixie::MouseButton::Right)) {
         if (IsWiring()) {
             CancelWiring();
-        } else {
+        } else if (tool_) {
             tool_.reset();
+        } else {
+            Unwire(world, camera);
         }
     }
     if (input.WasPressed(pixie::MouseButton::Left)) {
@@ -252,6 +345,7 @@ void Sandbox::Keys(pixie::World& world, const pixie::Input& input) {
             tool_.reset();
         } else {
             selection_.clear();
+            bend_.reset();
         }
     }
     if (IsWiring()) {
@@ -271,11 +365,20 @@ void Sandbox::Keys(pixie::World& world, const pixie::Input& input) {
             RouteWiresOf(world, piece);
         }
     }
+    // Del removes the selected bend alone; without one, the selected wires and pieces.
     if (input.WasPressed(pixie::Key::Delete)) {
-        for (pixie::Entity piece : selected) {
-            RemovePiece(world, piece);
+        if (const std::optional<BendRef> bend = SelectedBend()) {
+            RemoveBend(world, bend->wire, bend->index);
+        } else {
+            for (pixie::Entity wire : SelectedWires(world)) {
+                RemoveWire(world, wire);
+            }
+            for (pixie::Entity piece : selected) {
+                RemovePiece(world, piece);
+            }
+            selection_.clear();
         }
-        selection_.clear();
+        bend_.reset();
     }
     const bool more = input.WasPressed(pixie::Key::Equal);
     const bool fewer = input.WasPressed(pixie::Key::Minus);
@@ -318,6 +421,12 @@ void Sandbox::Press(pixie::World& world, const pixie::Camera2D& camera, const pi
         }
         return;
     }
+    // A click on a selected wire's bend selects it; any other click forgets the selected bend.
+    bend_ = pin ? std::nullopt : BendAt(world, camera, cursor_);
+    if (bend_) {
+        return;
+    }
+    const bool shift = input.IsDown(pixie::Key::LeftShift) || input.IsDown(pixie::Key::RightShift);
     if (pin) {
         if (pin->output) {
             wiringFrom_ = pin->piece;
@@ -329,17 +438,8 @@ void Sandbox::Press(pixie::World& world, const pixie::Camera2D& camera, const pi
         return;
     }
     if (pixie::Entity piece = PieceAt(world, camera, cursor_)) {
-        const bool shift = input.IsDown(pixie::Key::LeftShift) || input.IsDown(pixie::Key::RightShift);
-        const bool selected = std::find(selection_.begin(), selection_.end(), piece.Id()) != selection_.end();
-        if (shift && selected) {
-            std::erase(selection_, piece.Id());
+        if (!Select(piece.Id(), shift)) {
             return;
-        }
-        if (!selected) {
-            if (!shift) {
-                selection_.clear();
-            }
-            selection_.push_back(piece.Id());
         }
         pressed_ = piece;
         pressCursor_ = cursor_;
@@ -348,6 +448,10 @@ void Sandbox::Press(pixie::World& world, const pixie::Camera2D& camera, const pi
         for (const pixie::Entity s : Selection(world)) {
             pressPositions_.push_back(s.Get<pixie::Transform2D>().position);
         }
+        return;
+    }
+    if (pixie::Entity wire = WireAt(world, camera, cursor_)) {
+        Select(wire.Id(), shift);
         return;
     }
     if (tool_) {
@@ -457,6 +561,23 @@ void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, con
         }
     }
 
+    // The selected wires, a line along their routes, and their bends: a ring each, the selected one
+    // filled.
+    const std::optional<BendRef> selectedBend = SelectedBend();
+    for (const pixie::Entity wire : SelectedWires(world)) {
+        if (const auto* path = wire.TryGet<pixie::Path>()) {
+            for (std::size_t i = 0; i + 1 < path->points.size(); ++i) {
+                Line(shapes, path->points[i], path->points[i + 1], 1.5 * pixel, kSelected);
+            }
+        }
+        const std::vector<pxPoint>& bends = wire.Get<Wire>().bends;
+        for (std::size_t i = 0; i < bends.size(); ++i) {
+            const bool chosen = selectedBend && selectedBend->wire.Id() == wire.Id() && selectedBend->index == i;
+            Disc(shapes, chosen ? pixie::ShapeKind::Circle : pixie::ShapeKind::Ring, bends[i], (chosen ? 6.0 : 5.0) * pixel,
+                 chosen ? pxColorRgba(255, 255, 255) : kSelected);
+        }
+    }
+
     // The wire being drawn, to the input it would end at or to the cursor; red where it may not go.
     if (IsWiring()) {
         const std::vector<pxPoint> route = Preview(world, camera, hovered);
@@ -534,13 +655,19 @@ void Sandbox::DrawScreen(pixie::World& /*world*/, pixie::ScreenCanvas& screen) {
     if (!message_.empty()) {
         const pixie::TextStyle style{kFont, 16.0, pxColorRgba(255, 236, 170)};
         const pxVec2 size = screen.MeasureText(message_, style);
-        const pxPoint at((view.x - size.x) * 0.5, view.y - 70.0);
+        const pxPoint at((view.x - size.x) * 0.5, view.y - 90.0);
         screen.Rect(pxPoint(at.x - 12.0, at.y - 8.0), pxVec2(size.x + 24.0, size.y + 16.0), kPanel);
         screen.Text(message_, at, style);
     }
-    const std::string_view help =
-        IsWiring() ? "Click empty space to bend the wire, a lit ring to end it; Esc or right click cancels."
-                   : "1-9 or the bar: a piece, click to place  ·  click a dot, then a ring: a wire  ·  click a source to switch it  ·  "
-                     "R turn  ·  F mirror  ·  +/- inputs  ·  Del remove";
-    screen.Text(help, pxPoint(kHotbarMargin + kSlot + 24.0, view.y - 28.0), small);
+    const double helpX = kHotbarMargin + kSlot + 24.0;
+    if (IsWiring()) {
+        screen.Text("Click empty space to bend the wire, a lit ring to end it; Esc or right click cancels.", pxPoint(helpX, view.y - 28.0),
+                    small);
+    } else {
+        screen.Text("1-9 or the bar: a piece, click to place  ·  click a dot, then a ring: a wire  ·  click a source to switch it  ·  "
+                    "R turn  ·  F mirror  ·  +/- inputs",
+                    pxPoint(helpX, view.y - 44.0), small);
+        screen.Text("click a wire, then one of its bends: select  ·  Del remove (a selected bend alone)  ·  right click a wired ring: unwire",
+                    pxPoint(helpX, view.y - 28.0), small);
+    }
 }

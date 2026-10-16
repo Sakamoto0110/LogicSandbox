@@ -11,13 +11,15 @@ saves and templates (stage 1.5) come next.
 | 1 to 9, or a click on the bar | Chooses a piece: power source, lamp, AND, OR, NOT, XOR, NAND, NOR, XNOR; BUF and the relay from the bar |
 | Left click on empty space | Places the chosen piece there, on a grid of 16 units; places another on the next click |
 | Esc, right click | Puts the chosen piece down (or cancels a wire) |
+| Right click on a ring with a wire | Removes that wire, when no wire is being drawn and no piece is chosen |
 | Click a dot (an output), then a ring (an input) | A wire between them; clicks on empty space between add bends it passes through |
-| Click on a piece | Selects it; Shift adds or removes it from the selection |
+| Click on a piece or a wire | Selects it; Shift adds or removes it from the selection |
+| Click on a bend of a selected wire | Selects that bend (drawn filled; the wire's other bends are rings) |
 | Drag a piece | Moves the selection; wires follow |
 | Click a power source | Switches it on or off |
 | R / F | Turns the selection a quarter / mirrors it |
 | + / - | More or fewer inputs on the selected gates (1 to 4; wires to removed inputs go) |
-| Del | Removes the selection and its wires |
+| Del | Removes the selected bend, and the wire routes again through the others; without one, the selected wires and pieces, with the pieces' wires |
 | Middle drag, wheel | Pans, and zooms around the cursor |
 
 A wire starts only at an output and ends only at an input; an output feeds any number of wires,
@@ -43,7 +45,7 @@ at a pace you can watch. When a lamp lights, the game says so, and the sandbox g
   - `GateShapes`: `gates.json`, built into the game by `CMakeLists.txt`, so it is never read at run
     time.
   - `Wires`: routes (horizontal and vertical runs through the bends, rounded by the engine's
-    `Path`), the wiring rules, and moving wires with their pieces.
+    `Path`), the wiring rules, moving wires with their pieces, and removing wires and bends.
   - `Signals`: one step of the circuit, which does not depend on the order entities are visited in.
   - `Sandbox`: the player's gestures, the pins, the selection, the wire being drawn, the bar, and
     the messages.
@@ -78,5 +80,7 @@ The tests drive the game with input written by hand; computer use is not used. T
 - how dragging feels on the grid of 16 units, and whether the piece's ghost under the cursor helps;
 - whether the hotbar's names on hover, its key numbers, and the help line are readable;
 - routes after moving pieces: a moved piece routes its wires again even when they then cross another
-  (the rule is checked when a wire is made, not when a piece moves);
+  (the rule is checked when a wire is made, not when a piece moves); the same after removing a bend;
+- whether 6 view pixels around a wire is easy to hit, and whether a selected wire, its bends, and the
+  selected bend read clearly;
 - the signal's pace (240 units per second) and the look of a front running down a wire.

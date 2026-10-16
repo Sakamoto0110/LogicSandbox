@@ -267,10 +267,26 @@ void RouteAllWires(pixie::World& world, bool removeBroken) {
     }
 }
 
+void RemoveWire(pixie::World& world, pixie::Entity wire) {
+    if (const auto* w = wire.TryGet<Wire>()) {
+        MarkDirty(world, w->to);
+    }
+    wire.Destroy();
+}
+
+bool RemoveBend(pixie::World& world, pixie::Entity wire, std::size_t index) {
+    auto* w = wire.TryGet<Wire>();
+    if (w == nullptr || index >= w->bends.size()) {
+        return false;
+    }
+    w->bends.erase(w->bends.begin() + static_cast<std::ptrdiff_t>(index));
+    RouteAgain(world, wire);
+    return true;
+}
+
 void RemovePiece(pixie::World& world, pixie::Entity piece) {
     for (pixie::Entity wire : WiresOf(world, piece)) {
-        MarkDirty(world, wire.Get<Wire>().to);
-        wire.Destroy();
+        RemoveWire(world, wire);
     }
     piece.Destroy();
 }

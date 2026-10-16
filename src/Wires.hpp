@@ -85,6 +85,11 @@ void RouteAllWires(pixie::World& world, bool removeBroken);
 std::vector<pixie::Entity> WiresOf(pixie::World& world, pixie::Entity piece);
 pixie::Entity WireInto(pixie::World& world, pixie::Entity piece, int pin);
 
+// Destroys `wire`, marking the piece it fed to evaluate again.
+void RemoveWire(pixie::World& world, pixie::Entity wire);
+// Removes bend `index` of `wire` and routes it again through the others, without checking the wiring
+// rules, as a moved piece routes its wires; false when there is no such bend.
+bool RemoveBend(pixie::World& world, pixie::Entity wire, std::size_t index);
 // Destroys `piece` and its wires, marking the pieces those wires fed to evaluate again.
 void RemovePiece(pixie::World& world, pixie::Entity piece);
 // Destroys the wires into inputs of `piece` numbered `first` or higher, as when it loses inputs.

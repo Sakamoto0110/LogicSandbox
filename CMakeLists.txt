@@ -51,6 +51,7 @@ add_executable(logic-tests
     tests/TestMain.cpp
     tests/GestureTests.cpp
     tests/LogicTests.cpp
+    tests/EditingTests.cpp
     tests/WiringTests.cpp
 )
 target_include_directories(logic-tests PRIVATE tests)
