@@ -3,8 +3,8 @@
 **Task:** PIXIE-TASK-149, under PIXIE-TODO-033 (the logic sandbox, stage 1.5), in PixieEngine's
 `TASKLIST.md` and `TODO.md`.
 
-**Status:** planned, not started (2026-10-16), with the owner's decisions below. Written against
-PixieEngine `f425cb6` and this repository's `069df17`.
+**Status:** done on 2026-10-16, in this repository's `ef64d11`, as planned, with the owner's
+decisions below. Written against PixieEngine `f425cb6` and this repository's `069df17`.
 
 **Scope:** the whole circuit saved and loaded with Ctrl + S and Ctrl + O in the game's
 `UserDataFolder`, with tests. Templates (PIXIE-TASK-150) and the hotbar's Templates page
