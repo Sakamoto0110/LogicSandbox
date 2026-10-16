@@ -219,8 +219,22 @@ std::filesystem::path TemplatesFolder(std::string_view projectName) {
     return folder.empty() ? folder : folder / "templates";
 }
 
+std::string WhyNotTemplate(std::span<const pixie::Entity> pieces) {
+    if (pieces.empty()) {
+        return "Select pieces to make a template first.";
+    }
+    if (pieces.size() == 1 && pieces.front().Has<Piece>() && pieces.front().Get<Piece>().kind != PieceKind::Chip) {
+        return std::format("Not saved: a lone {} is already in the hotbar. A template is a circuit of two or more pieces, or a chip.",
+                           DisplayName(pieces.front().Get<Piece>().kind));
+    }
+    return {};
+}
+
 SaveReport SaveTemplate(pixie::World& world, const pixie::ComponentTypes& types, std::span<const pixie::Entity> pieces,
                         std::string_view name, const std::filesystem::path& folder) {
+    if (std::string why = WhyNotTemplate(pieces); !why.empty()) {
+        return {false, std::move(why)};
+    }
     const std::string file = pixie::UserDataFolderName(name);
     if (file.empty()) {
         return {false, "A template needs a name."};

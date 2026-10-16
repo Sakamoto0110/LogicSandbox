@@ -37,6 +37,29 @@ void ScreenDot(pixie::ScreenCanvas& screen, pxPoint at, double radius, pxColorRg
     screen.Path(points, radius * 2.0, color, color, 0.0);
 }
 
+// How far what the game draws of a piece (its body, pins, and the labels beside a box's pins) reaches
+// from its position, in world units.
+double Reach(const Piece& piece, const pixie::Transform2D& transform) {
+    const double scale = std::abs(transform.scale.x);
+    if (IsBox(piece.kind)) {
+        const pxVec2 half = BoxHalfSize(piece);
+        return (std::hypot(half.x, half.y) + kStub + 48.0) * scale;
+    }
+    if (piece.kind == PieceKind::Relay) {
+        return (kRelayRadius + kStub) * scale;
+    }
+    return kSpritePixels * 0.75 * scale;
+}
+
+// Whether a piece at `transform` can show in `view` (the part of the World on screen): what is off
+// screen is not drawn.
+bool InView(const pxRect& view, const Piece& piece, const pixie::Transform2D& transform) {
+    const double reach = Reach(piece, transform);
+    const pxPoint at = transform.position;
+    return at.x + reach >= view.x && at.x - reach <= view.x + view.width && at.y + reach >= view.y &&
+           at.y - reach <= view.y + view.height;
+}
+
 double Distance(pxPoint a, pxPoint b) {
     return std::hypot(a.x - b.x, a.y - b.y);
 }
@@ -571,11 +594,12 @@ void Sandbox::Act(pixie::World& world, Action action, std::optional<pxPoint> at)
         return;
     }
     if (action == Action::Template) {
-        if (Enabled(world, action)) {
+        // Refused before the name is asked for, so nothing is typed in vain.
+        if (const std::string why = WhyNotTemplate(Selection(world)); !why.empty()) {
+            Say(world, why);
+        } else {
             naming_ = std::string();
             labelling_ = {};
-        } else {
-            Say(world, "Select pieces to make a template first.");
         }
         return;
     }
@@ -927,13 +951,15 @@ void Sandbox::Release(pixie::World& world, const pixie::Camera2D& camera, pxPoin
 
 void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, const pixie::Camera2D& camera) {
     const double pixel = 1.0 / camera.Zoom();
+    // What is off screen is not drawn.
+    const pxRect view = camera.VisibleWorld();
     const std::optional<PinRef> hovered = IsWiring() ? SnapTarget(world, camera, cursor_) : PinAt(world, camera, cursor_);
 
     // The boxes the game draws (ports, clocks, chips), under the pins: a closed chip hides its content,
     // an open one shows it through.
     world.Each<const Piece, const pixie::Transform2D>(
         [&](pixie::Entity entity, const Piece& piece, const pixie::Transform2D& transform) {
-            if (!IsBox(piece.kind) || !Shown(entity)) {
+            if (!IsBox(piece.kind) || !Shown(entity) || !InView(view, piece, transform)) {
                 return;
             }
             const pxVec2 half = BoxHalfSize(piece);
@@ -1004,7 +1030,8 @@ void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, con
     };
     world.Each<const Piece, const pixie::Transform2D>(
         [&](pixie::Entity entity, const Piece& piece, const pixie::Transform2D& transform) {
-            if (piece.kind != PieceKind::Chip || !Shown(entity) || !ChipOpen(entity, camera.Zoom())) {
+            if (piece.kind != PieceKind::Chip || !Shown(entity) || !ChipOpen(entity, camera.Zoom()) ||
+                !InView(view, piece, transform)) {
                 return;
             }
             const PieceGeometry geometry = GeometryOf(piece, transform);
@@ -1051,7 +1078,7 @@ void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, con
     // top react to the cursor; those inside an open chip are drawn at its scale.
     world.Each<const Piece, const pixie::Transform2D>(
         [&](pixie::Entity entity, const Piece& piece, const pixie::Transform2D& transform) {
-            if (!Shown(entity)) {
+            if (!Shown(entity) || !InView(view, piece, transform)) {
                 return;
             }
             const bool inner = entity.Has<Inside>();
@@ -1161,8 +1188,13 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
     const double zoom = screen.WorldToScreen(pxPoint(1.0, 0.0)).x - screen.WorldToScreen(pxPoint(0.0, 0.0)).x;
     const pixie::TextStyle nameStyle{kFont, 12.0, kBody};
     const pixie::TextStyle pinStyle{kFont, 10.0, pxColorRgba(200, 206, 220)};
+    // The part of the World on screen, a label's width wider: labels off screen are not drawn.
+    const pxVec2 viewSize = screen.Size();
+    const pxPoint topLeft = screen.ScreenToWorld(pxPoint(-120.0, -40.0));
+    const pxPoint bottomRight = screen.ScreenToWorld(pxPoint(viewSize.x + 120.0, viewSize.y + 40.0));
+    const pxRect onScreen(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
     world.Each<const Piece, const pixie::Transform2D>([&](pixie::Entity entity, const Piece& piece, const pixie::Transform2D& transform) {
-        if (!Shown(entity)) {
+        if (!Shown(entity) || !InView(onScreen, piece, transform)) {
             return;
         }
         const double scale = std::abs(transform.scale.x);

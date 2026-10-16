@@ -3,7 +3,10 @@
 // rendered into a hidden window's render target and saved as a PNG.
 //
 //   logic-shot <project folder> <out.png> [--zoom <z>] [--center <x>,<y>] [--seconds <s>]
-//              [--size <width>x<height>]
+//              [--size <width>x<height>] [--frames <n>]
+//
+// With --frames, it also times n frames at that zoom, the steps and the drawing apart, and prints
+// the average of each.
 
 #include "pixie/GlLoader.hpp"
 #include "pixie/Image.hpp"
@@ -13,6 +16,7 @@
 #include <GLFW/glfw3.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -27,6 +31,7 @@ int main(int argc, char** argv) {
     }
     double zoom = 1.0;
     double seconds = 3.0;
+    int frames = 0;
     pxPoint center(0.0, 0.0);
     int width = 1280;
     int height = 720;
@@ -35,6 +40,8 @@ int main(int argc, char** argv) {
         const char* value = argv[i + 1];
         if (option == "--zoom") {
             zoom = std::atof(value);
+        } else if (option == "--frames") {
+            frames = std::atoi(value);
         } else if (option == "--seconds") {
             seconds = std::atof(value);
         } else if (option == "--center") {
@@ -84,6 +91,24 @@ int main(int argc, char** argv) {
             session.GetCamera().SetZoom(zoom);
             // Two frames: the first lets the game open or close chips for the new zoom.
             session.RenderToTarget();
+            if (frames > 0) {
+                // Frames as the player runs them, a step's worth of time each, timed apart: the
+                // steps (with the game's BeforeStep), and the drawing (with its overlay and screen).
+                using Clock = std::chrono::steady_clock;
+                Clock::duration stepping{};
+                Clock::duration drawing{};
+                for (int f = 0; f < frames; ++f) {
+                    const auto start = Clock::now();
+                    session.Advance(1.0 / 60.0);
+                    const auto stepped = Clock::now();
+                    session.RenderToTarget();
+                    glFinish();
+                    drawing += Clock::now() - stepped;
+                    stepping += stepped - start;
+                }
+                const auto ms = [&](Clock::duration d) { return std::chrono::duration<double, std::milli>(d).count() / frames; };
+                std::printf("%d frames at zoom %g: step %.3f ms, draw %.3f ms a frame\n", frames, zoom, ms(stepping), ms(drawing));
+            }
             const unsigned texture = session.RenderToTarget();
             std::vector<std::uint8_t> pixels(static_cast<std::size_t>(width) * height * 4);
             glGetTextureImage(texture, 0, GL_RGBA, GL_UNSIGNED_BYTE, static_cast<GLsizei>(pixels.size()), pixels.data());

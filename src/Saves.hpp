@@ -80,8 +80,14 @@ PinCounts CountPins(pixie::World& world, std::span<const pixie::Entity> pieces);
 // cannot be made.
 std::filesystem::path TemplatesFolder(std::string_view projectName);
 
+// Why `pieces` cannot be a template, as the game says it; empty when they can. A lone piece the
+// hotbar already gives (a gate, a port, a source, a lamp, a relay, a clock) is no template: a template
+// is a circuit of two or more pieces, or a chip.
+std::string WhyNotTemplate(std::span<const pixie::Entity> pieces);
+
 // Saves `pieces` and the wires between them as a template named `name`, in `folder`, as
-// <name>.json (the name made fit for a file name); a template of the same name is replaced.
+// <name>.json (the name made fit for a file name); a template of the same name is replaced. Nothing
+// is saved when WhyNotTemplate says why not.
 SaveReport SaveTemplate(pixie::World& world, const pixie::ComponentTypes& types, std::span<const pixie::Entity> pieces,
                         std::string_view name, const std::filesystem::path& folder);
 

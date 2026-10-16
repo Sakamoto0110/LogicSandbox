@@ -239,3 +239,33 @@ TEST(AnEmptyTemplatesPageChoosesNothing) {
     rig.Press(pixie::Key::Escape);
     CHECK(!rig.Game().IsMenuOpen());
 }
+
+// A lone piece the hotbar already gives is no template: T says so before a name is asked for, and
+// SaveTemplate writes nothing. Two pieces, or a chip, are.
+TEST(ALonePrimitiveIsNoTemplate) {
+    NoTemplates();
+    Rig rig;
+    const pixie::Entity gate = rig.Place(PieceKind::And, pxPoint(0.0, 0.0));
+    const pixie::Entity port = rig.Place(PieceKind::In, pxPoint(-160.0, 0.0));
+    for (const pixie::Entity lone : {gate, port}) {
+        rig.Click(rig.Screen(lone.Get<pixie::Transform2D>().position));
+        CHECK(rig.Game().Selection(rig.world).size() == 1);
+        rig.Press(pixie::Key::T);
+        CHECK(!rig.Game().IsNaming() && rig.Game().Message().find("Not saved") != std::string::npos);
+        const std::vector<pixie::Entity> one = {lone};
+        const SaveReport report = SaveTemplate(rig.world, rig.types, one, "lone", Folder());
+        CHECK(!report.ok && !std::filesystem::exists(Folder() / "lone.json"));
+    }
+    CHECK(rig.Game().Message().find("input port") != std::string::npos);
+
+    // With both selected, T asks for a name.
+    rig.Click(rig.Screen(gate.Get<pixie::Transform2D>().position));
+    rig.input.SetKey(static_cast<int>(pixie::Key::LeftShift), true);
+    rig.Click(rig.Screen(port.Get<pixie::Transform2D>().position));
+    rig.input.SetKey(static_cast<int>(pixie::Key::LeftShift), false);
+    CHECK(rig.Game().Selection(rig.world).size() == 2);
+    rig.Press(pixie::Key::T);
+    CHECK(rig.Game().IsNaming());
+    rig.Press(pixie::Key::Escape);
+    NoTemplates();
+}
