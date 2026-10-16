@@ -61,6 +61,8 @@ public:
     void Update(pixie::World& world, const pixie::Camera2D& camera, const pixie::Input& input);
     // Tells the player a lamp lit.
     void LampLit(pixie::World& world);
+    // Shows `message` to the player for a few seconds.
+    void Say(pixie::World& world, std::string message);
 
     void DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, const pixie::Camera2D& camera);
     void DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen);
@@ -85,7 +87,6 @@ public:
     static pxPoint Snap(pxPoint world);
 
 private:
-    void Say(pixie::World& world, std::string message);
     void ChooseTool(PieceKind kind);
     void CancelWiring();
     void Press(pixie::World& world, const pixie::Camera2D& camera, const pixie::Input& input);

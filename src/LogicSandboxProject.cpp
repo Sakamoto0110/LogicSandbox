@@ -1,6 +1,7 @@
 #include "LogicSandboxProject.hpp"
 
 #include "Pieces.hpp"
+#include "Saves.hpp"
 #include "Signals.hpp"
 #include "Wires.hpp"
 
@@ -11,14 +12,17 @@
 
 #include <memory>
 
+LogicSandboxProject::LogicSandboxProject() {
+    pixie::DescribeRuntimeComponents(types_);
+    Describe(types_);
+}
+
 void LogicSandboxProject::Describe(pixie::ComponentTypes& types) const {
     DescribePiece(types);
     DescribeWire(types);
 }
 
-void LogicSandboxProject::Build(pixie::World& world, pixie::Camera2D& camera) {
-    // The scene's pieces and wires are in the World already.
-    pixie::SceneProject::Build(world, camera);
+void LogicSandboxProject::PrepareCircuit(pixie::World& world) {
     world.Each<Piece>([](pixie::Entity piece, Piece&) { UpdateLook(piece, false); });
     RouteAllWires(world, true);
     // Signals start from nothing: every wire dark until a change runs down it.
@@ -28,6 +32,12 @@ void LogicSandboxProject::Build(pixie::World& world, pixie::Camera2D& camera) {
         path.fill = 0.0;
     });
     sandbox_.Reset();
+}
+
+void LogicSandboxProject::Build(pixie::World& world, pixie::Camera2D& camera) {
+    // The scene's pieces and wires are in the World already.
+    pixie::SceneProject::Build(world, camera);
+    PrepareCircuit(world);
     world.AddSystem(pixie::SystemPhase::PostUpdate, "signals",
                     [this](pixie::World& w, const pixie::FrameTime& time, const pixie::Input&) {
                         if (StepSignals(w, time.delta).lampsLit > 0) {
@@ -39,6 +49,17 @@ void LogicSandboxProject::Build(pixie::World& world, pixie::Camera2D& camera) {
 void LogicSandboxProject::BeforeStep(pixie::World& world, pixie::Camera2D& camera, const pixie::Input& input) {
     // The middle button pans and the wheel zooms, as in every view.
     pixie::SceneProject::BeforeStep(world, camera, input);
+    // Ctrl + S saves the circuit and Ctrl + O loads it, in the player's own file.
+    const bool control = input.IsDown(pixie::Key::LeftControl) || input.IsDown(pixie::Key::RightControl);
+    if (control && input.WasPressed(pixie::Key::S)) {
+        sandbox_.Say(world, SaveCircuit(world, types_, CircuitPath(Name())).message);
+    } else if (control && input.WasPressed(pixie::Key::O)) {
+        const SaveReport report = LoadCircuit(world, types_, CircuitPath(Name()));
+        if (report.ok) {
+            PrepareCircuit(world);
+        }
+        sandbox_.Say(world, report.message);
+    }
     sandbox_.Update(world, camera, input);
 }
 

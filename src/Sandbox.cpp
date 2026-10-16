@@ -665,7 +665,7 @@ void Sandbox::DrawScreen(pixie::World& /*world*/, pixie::ScreenCanvas& screen) {
                     small);
     } else {
         screen.Text("1-9 or the bar: a piece, click to place  ·  click a dot, then a ring: a wire  ·  click a source to switch it  ·  "
-                    "R turn  ·  F mirror  ·  +/- inputs",
+                    "R turn  ·  F mirror  ·  +/- inputs  ·  Ctrl+S save  ·  Ctrl+O load",
                     pxPoint(helpX, view.y - 44.0), small);
         screen.Text("click a wire, then one of its bends: select  ·  Del remove (a selected bend alone)  ·  right click a wired ring: unwire",
                     pxPoint(helpX, view.y - 28.0), small);

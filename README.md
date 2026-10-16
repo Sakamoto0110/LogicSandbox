@@ -2,7 +2,7 @@
 
 A sandbox of logic circuits on PixieEngine: place gates, power sources, lamps, and relays, wire
 outputs to inputs, and light a lamp. Stage 1 of the engine's PIXIE-PROPOSAL-009 (PIXIE-TODO-032);
-saves and templates (stage 1.5) come next.
+stage 1.5 adds saves (done) and templates (next).
 
 ## Play
 
@@ -21,6 +21,8 @@ saves and templates (stage 1.5) come next.
 | + / - | More or fewer inputs on the selected gates (1 to 4; wires to removed inputs go) |
 | Del | Removes the selected bend, and the wire routes again through the others; without one, the selected wires and pieces, with the pieces' wires |
 | Middle drag, wheel | Pans, and zooms around the cursor |
+| Ctrl + S | Saves the circuit, replacing the last save |
+| Ctrl + O | Replaces the circuit with the saved one; signals start dark and run again |
 
 A wire starts only at an output and ends only at an input; an output feeds any number of wires,
 an input takes one. A gate cannot feed itself, and a wire cannot cross or touch another, unless both
@@ -30,6 +32,12 @@ and the wire snaps to a lit input near the cursor. The game says why when it ref
 A change of an output runs down its wires at 240 units per second, drawn as the wire's color
 changing from its start; a piece evaluates one step after a change reaches it, so a loop oscillates
 at a pace you can watch. When a lamp lights, the game says so, and the sandbox goes on.
+
+The circuit has one save, `circuit.json` in the game's folder of player files
+(`%APPDATA%\LogicSandbox\` on Windows). Ctrl + S and Ctrl + O ask nothing first; the message says
+what happened, and a file that cannot be loaded changes nothing. In the editor's viewport, Ctrl + S
+also saves the project's scene, since the editor saves on Ctrl + S whatever has focus: two
+different files, so nothing is lost.
 
 ## The project
 
@@ -46,11 +54,14 @@ at a pace you can watch. When a lamp lights, the game says so, and the sandbox g
     time.
   - `Wires`: routes (horizontal and vertical runs through the bends, rounded by the engine's
     `Path`), the wiring rules, moving wires with their pieces, and removing wires and bends.
+  - `Saves`: the player's save of the circuit, every piece and wire as a set of entities with the
+    meta `{"kind": "circuit", "pieces": N, "wires": M}`.
   - `Signals`: one step of the circuit, which does not depend on the order entities are visited in.
   - `Sandbox`: the player's gestures, the pins, the selection, the wire being drawn, the bar, and
     the messages.
   - `LogicSandboxProject`: the `Project` the engine runs.
-- `tests/`: the game's own tests (`logic-tests`), with the engine's test harness copied in.
+- `tests/`: the game's own tests (`logic-tests`), with the engine's test harness copied in. They
+  keep their saves in a temporary folder of their own (`PIXIE_USER_DATA`), never the player's.
 
 `Piece` and `Wire` are the scene's components; what a signal is doing is the game's and is not saved.
 

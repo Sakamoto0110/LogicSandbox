@@ -37,6 +37,7 @@ pixie_game(LogicSandbox SOURCES
     src/GateShapes.cpp
     src/LogicSandboxProject.cpp
     src/Pieces.cpp
+    src/Saves.cpp
     src/Sandbox.cpp
     src/Signals.cpp
     src/Wires.cpp
@@ -51,6 +52,7 @@ add_executable(logic-tests
     tests/TestMain.cpp
     tests/GestureTests.cpp
     tests/LogicTests.cpp
+    tests/SaveTests.cpp
     tests/EditingTests.cpp
     tests/WiringTests.cpp
 )

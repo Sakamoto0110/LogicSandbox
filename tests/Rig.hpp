@@ -76,6 +76,13 @@ struct Rig {
         Frame();
     }
 
+    // A key pressed with Ctrl held, as Ctrl + S.
+    void PressWithControl(pixie::Key key) {
+        input.SetKey(static_cast<int>(pixie::Key::LeftControl), true);
+        Press(key);
+        input.SetKey(static_cast<int>(pixie::Key::LeftControl), false);
+    }
+
     // Steps the World as a session plays it: the project's BeforeStep, then a fixed step.
     void Run(int steps) {
         for (int i = 0; i < steps; ++i) {

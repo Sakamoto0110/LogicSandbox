@@ -3,3 +3,5 @@ build/
 bin/
 # Made by Visual Studio when it opens the folder.
 .vs/
+# The editor's panel layout, written where it runs.
+imgui.ini
