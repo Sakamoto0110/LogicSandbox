@@ -29,8 +29,15 @@ private:
     // (those whose ends are gone removed) and dark, and the player's gestures forgotten. Signals
     // start on the next step.
     void PrepareCircuit(pixie::World& world);
+    // Does what the player asked: save, load, copy, or paste.
+    void Run(pixie::World& world, const Command& command);
+
+    // How far the Paste button moves each paste from the copy, in world units.
+    static constexpr double kPasteStep = 32.0;
 
     Sandbox sandbox_;
+    // Pastes by button since the last copy.
+    int pastes_ = 0;
     // The engine's component types and the game's, which saving and loading the circuit need: the
     // World does not carry the session's.
     pixie::ComponentTypes types_;

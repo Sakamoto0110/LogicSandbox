@@ -53,6 +53,7 @@ add_executable(logic-tests
     tests/GestureTests.cpp
     tests/LogicTests.cpp
     tests/SaveTests.cpp
+    tests/ToolbarTests.cpp
     tests/EditingTests.cpp
     tests/WiringTests.cpp
 )

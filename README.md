@@ -16,11 +16,14 @@ stage 1.5 adds saves (done) and templates (next).
 | Click on a piece or a wire | Selects it; Shift adds or removes it from the selection |
 | Click on a bend of a selected wire | Selects that bend (drawn filled; the wire's other bends are rings) |
 | Drag a piece | Moves the selection; wires follow |
+| Drag on empty space | A box: selects the pieces whose centers are in it and the wires between them; Shift adds to the selection |
 | Click a power source | Switches it on or off |
 | R / F | Turns the selection a quarter / mirrors it |
 | + / - | More or fewer inputs on the selected gates (1 to 4; wires to removed inputs go) |
 | Del | Removes the selected bend, and the wire routes again through the others; without one, the selected wires and pieces, with the pieces' wires |
 | Middle drag, wheel | Pans, and zooms around the cursor |
+| Ctrl + C | Copies the selected pieces and the wires between them |
+| Ctrl + V | Pastes the copy around the cursor, with new pieces, selected |
 | Ctrl + S | Saves the circuit, replacing the last save |
 | Ctrl + O | Replaces the circuit with the saved one; signals start dark and run again |
 
@@ -32,6 +35,11 @@ and the wire snaps to a lit input near the cursor. The game says why when it ref
 A change of an output runs down its wires at 240 units per second, drawn as the wire's color
 changing from its start; a piece evaluates one step after a change reaches it, so a loop oscillates
 at a pace you can watch. When a lamp lights, the game says so, and the sandbox goes on.
+
+The toolbar along the top, beside the hotbar, has Delete, Copy, Paste, Save, and Load, which do
+what Del, Ctrl + C, Ctrl + V, Ctrl + S, and Ctrl + O do, except that the Paste button pastes 32 units
+aside from the copy, further at each paste. A button with nothing to act on is dimmed, and a hovered
+one names its key. The copy stays in the game, not in the system's clipboard.
 
 The circuit has one save, `circuit.json` in the game's folder of player files
 (`%APPDATA%\LogicSandbox\` on Windows). Ctrl + S and Ctrl + O ask nothing first; the message says
@@ -55,10 +63,11 @@ different files, so nothing is lost.
   - `Wires`: routes (horizontal and vertical runs through the bends, rounded by the engine's
     `Path`), the wiring rules, moving wires with their pieces, and removing wires and bends.
   - `Saves`: the player's save of the circuit, every piece and wire as a set of entities with the
-    meta `{"kind": "circuit", "pieces": N, "wires": M}`.
+    meta `{"kind": "circuit", "pieces": N, "wires": M}`, and copy and paste in the same form,
+    pasted under new scene IDs.
   - `Signals`: one step of the circuit, which does not depend on the order entities are visited in.
-  - `Sandbox`: the player's gestures, the pins, the selection, the wire being drawn, the bar, and
-    the messages.
+  - `Sandbox`: the player's gestures, the pins, the selection and its box, the wire being drawn, the
+    bar, the toolbar, and the messages.
   - `LogicSandboxProject`: the `Project` the engine runs.
 - `tests/`: the game's own tests (`logic-tests`), with the engine's test harness copied in. They
   keep their saves in a temporary folder of their own (`PIXIE_USER_DATA`), never the player's.

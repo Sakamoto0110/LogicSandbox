@@ -89,10 +89,58 @@ bool OverHotbar(pxPoint cursor) {
     return cursor.x <= last.x + last.width + kHotbarMargin && cursor.y <= last.y + last.height + kHotbarMargin;
 }
 
+constexpr std::array<Action, kActionCount> kActions = {Action::Delete, Action::Copy, Action::Paste, Action::Save, Action::Load};
+
+std::string_view ActionName(Action action) {
+    switch (action) {
+    case Action::Delete: return "Delete";
+    case Action::Copy: return "Copy";
+    case Action::Paste: return "Paste";
+    case Action::Save: return "Save";
+    case Action::Load: return "Load";
+    }
+    return "";
+}
+
+// What a button's hover says: its key, and what it does.
+std::string_view ActionHint(Action action) {
+    switch (action) {
+    case Action::Delete: return "Del: the selected bend, or the selected wires and pieces";
+    case Action::Copy: return "Ctrl + C: the selected pieces and the wires between them";
+    case Action::Paste: return "Ctrl + V pastes at the cursor; the button, beside the copy";
+    case Action::Save: return "Ctrl + S: the whole circuit, replacing the last save";
+    case Action::Load: return "Ctrl + O: the saved circuit, in place of this one";
+    }
+    return "";
+}
+
+std::optional<Action> ButtonAt(pxPoint cursor) {
+    for (const Action action : kActions) {
+        const pxRect r = Sandbox::ButtonRect(action);
+        if (cursor.x >= r.x && cursor.x <= r.x + r.width && cursor.y >= r.y && cursor.y <= r.y + r.height) {
+            return action;
+        }
+    }
+    return std::nullopt;
+}
+
+bool OverToolbar(pxPoint cursor) {
+    const pxRect first = Sandbox::ButtonRect(Action::Delete);
+    const pxRect last = Sandbox::ButtonRect(Action::Load);
+    return cursor.x >= first.x - kSlotGap && cursor.x <= last.x + last.width + kSlotGap && cursor.y <= last.y + last.height + kSlotGap;
+}
+
 } // namespace
 
 pxRect Sandbox::SlotRect(int index) {
     return pxRect(kHotbarMargin, kHotbarMargin + index * (kSlot + kSlotGap), kSlot, kSlot);
+}
+
+pxRect Sandbox::ButtonRect(Action action) {
+    constexpr double kButtonWidth = 64.0;
+    constexpr double kButtonHeight = 28.0;
+    const double left = kHotbarMargin + kSlot + 24.0;
+    return pxRect(left + static_cast<int>(action) * (kButtonWidth + kSlotGap), kHotbarMargin, kButtonWidth, kButtonHeight);
 }
 
 pxPoint Sandbox::Snap(pxPoint world) {
@@ -107,7 +155,24 @@ void Sandbox::Reset() {
     pressed_ = {};
     pressPositions_.clear();
     dragging_ = false;
+    boxing_ = false;
+    boxBase_.clear();
+    command_.reset();
     message_.clear();
+}
+
+std::optional<Command> Sandbox::TakeCommand() {
+    std::optional<Command> taken = command_;
+    command_.reset();
+    return taken;
+}
+
+void Sandbox::SelectOnly(std::span<const pixie::Entity> entities) {
+    selection_.clear();
+    bend_.reset();
+    for (const pixie::Entity entity : entities) {
+        selection_.push_back(entity.Id());
+    }
 }
 
 std::vector<pixie::Entity> Sandbox::Selection(pixie::World& world) const {
@@ -307,7 +372,7 @@ void Sandbox::Update(pixie::World& world, const pixie::Camera2D& camera, const p
     if (IsWiring() && !GeometryOf(wiringFrom_)) {
         CancelWiring();
     }
-    Keys(world, input);
+    Keys(world, camera, input);
     // A right click cancels the wire being drawn, else puts the chosen piece down, else removes the wire
     // into the input under the cursor.
     if (input.WasPressed(pixie::MouseButton::Right)) {
@@ -330,7 +395,74 @@ void Sandbox::Update(pixie::World& world, const pixie::Camera2D& camera, const p
     }
 }
 
-void Sandbox::Keys(pixie::World& world, const pixie::Input& input) {
+bool Sandbox::Enabled(pixie::World& world, Action action) const {
+    switch (action) {
+    case Action::Delete: return SelectedBend() || !Selection(world).empty() || !SelectedWires(world).empty();
+    case Action::Copy: return !Selection(world).empty();
+    case Action::Paste: return !clipboard_.empty();
+    case Action::Save:
+    case Action::Load: return true;
+    }
+    return false;
+}
+
+void Sandbox::Act(pixie::World& world, Action action, std::optional<pxPoint> at) {
+    if (action == Action::Delete) {
+        if (Enabled(world, action)) {
+            DeleteSelection(world);
+        } else {
+            Say(world, "Nothing is selected to delete.");
+        }
+        return;
+    }
+    command_ = Command{action, at};
+}
+
+void Sandbox::DeleteSelection(pixie::World& world) {
+    if (const std::optional<BendRef> bend = SelectedBend()) {
+        RemoveBend(world, bend->wire, bend->index);
+    } else {
+        for (pixie::Entity wire : SelectedWires(world)) {
+            RemoveWire(world, wire);
+        }
+        for (pixie::Entity piece : Selection(world)) {
+            RemovePiece(world, piece);
+        }
+        selection_.clear();
+    }
+    bend_.reset();
+}
+
+void Sandbox::FinishBox(pixie::World& world, const pixie::Camera2D& camera, pxPoint cursor) {
+    const pxPoint a = camera.ScreenToWorld(boxStart_);
+    const pxPoint b = camera.ScreenToWorld(cursor);
+    const double left = std::min(a.x, b.x);
+    const double right = std::max(a.x, b.x);
+    const double top = std::min(a.y, b.y);
+    const double bottom = std::max(a.y, b.y);
+    selection_ = boxBase_;
+    const auto selected = [&](entt::entity id) { return std::find(selection_.begin(), selection_.end(), id) != selection_.end(); };
+    world.Each<const Piece, const pixie::Transform2D>([&](pixie::Entity entity, const Piece&, const pixie::Transform2D& transform) {
+        const pxPoint c = transform.position;
+        if (c.x >= left && c.x <= right && c.y >= top && c.y <= bottom && !selected(entity.Id())) {
+            selection_.push_back(entity.Id());
+        }
+    });
+    world.Each<const Wire>([&](pixie::Entity entity, const Wire& wire) {
+        if (selected(wire.from) && selected(wire.to) && !selected(entity.Id())) {
+            selection_.push_back(entity.Id());
+        }
+    });
+}
+
+void Sandbox::Keys(pixie::World& world, const pixie::Camera2D& camera, const pixie::Input& input) {
+    // Ctrl + S saves and Ctrl + O loads, even while a wire is being drawn.
+    const bool control = input.IsDown(pixie::Key::LeftControl) || input.IsDown(pixie::Key::RightControl);
+    if (control && input.WasPressed(pixie::Key::S)) {
+        Act(world, Action::Save, std::nullopt);
+    } else if (control && input.WasPressed(pixie::Key::O)) {
+        Act(world, Action::Load, std::nullopt);
+    }
     static constexpr std::array kNumbers = {pixie::Key::Num1, pixie::Key::Num2, pixie::Key::Num3, pixie::Key::Num4, pixie::Key::Num5,
                                             pixie::Key::Num6, pixie::Key::Num7, pixie::Key::Num8, pixie::Key::Num9};
     for (std::size_t i = 0; i < kNumbers.size(); ++i) {
@@ -365,20 +497,14 @@ void Sandbox::Keys(pixie::World& world, const pixie::Input& input) {
             RouteWiresOf(world, piece);
         }
     }
-    // Del removes the selected bend alone; without one, the selected wires and pieces.
     if (input.WasPressed(pixie::Key::Delete)) {
-        if (const std::optional<BendRef> bend = SelectedBend()) {
-            RemoveBend(world, bend->wire, bend->index);
-        } else {
-            for (pixie::Entity wire : SelectedWires(world)) {
-                RemoveWire(world, wire);
-            }
-            for (pixie::Entity piece : selected) {
-                RemovePiece(world, piece);
-            }
-            selection_.clear();
-        }
-        bend_.reset();
+        DeleteSelection(world);
+        return;
+    }
+    if (control && input.WasPressed(pixie::Key::C)) {
+        Act(world, Action::Copy, std::nullopt);
+    } else if (control && input.WasPressed(pixie::Key::V)) {
+        Act(world, Action::Paste, camera.ScreenToWorld(cursor_));
     }
     const bool more = input.WasPressed(pixie::Key::Equal);
     const bool fewer = input.WasPressed(pixie::Key::Minus);
@@ -404,6 +530,14 @@ void Sandbox::Press(pixie::World& world, const pixie::Camera2D& camera, const pi
         return;
     }
     if (OverHotbar(cursor_)) {
+        return;
+    }
+    // The toolbar catches its clicks, buttons or not.
+    if (const auto button = ButtonAt(cursor_)) {
+        Act(world, *button, std::nullopt);
+        return;
+    }
+    if (OverToolbar(cursor_)) {
         return;
     }
     const std::optional<PinRef> pin = PinAt(world, camera, cursor_);
@@ -459,7 +593,13 @@ void Sandbox::Press(pixie::World& world, const pixie::Camera2D& camera, const pi
         selection_ = {placed.Id()};
         return;
     }
-    selection_.clear();
+    // Empty space: a box starts here; a click without a drag only clears the selection.
+    if (!shift) {
+        selection_.clear();
+    }
+    boxing_ = true;
+    boxStart_ = cursor_;
+    boxBase_ = selection_;
 }
 
 void Sandbox::Finish(pixie::World& world, const PinRef& target) {
@@ -503,6 +643,11 @@ void Sandbox::Drag(pixie::World& world, const pixie::Camera2D& camera, pxPoint c
 }
 
 void Sandbox::Release(pixie::World& world, const pixie::Camera2D& camera, pxPoint cursor) {
+    if (boxing_ && Distance(cursor, boxStart_) >= kDragPixels) {
+        FinishBox(world, camera, cursor);
+    }
+    boxing_ = false;
+    boxBase_.clear();
     if (pressed_.IsAlive() && !dragging_ && pressed_.Get<Piece>().kind == PieceKind::Power &&
         PieceAt(world, camera, cursor).Id() == pressed_.Id()) {
         Piece& source = pressed_.Get<Piece>();
@@ -578,6 +723,21 @@ void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, con
         }
     }
 
+    // The box being dragged: faintly filled, outlined.
+    if (boxing_ && Distance(cursor_, boxStart_) >= kDragPixels) {
+        const pxPoint a = camera.ScreenToWorld(boxStart_);
+        const pxPoint b = camera.ScreenToWorld(cursor_);
+        pixie::ShapeInstance fill;
+        fill.position = pxPointf(static_cast<float>((a.x + b.x) * 0.5), static_cast<float>((a.y + b.y) * 0.5));
+        fill.scale = {static_cast<float>(std::abs(b.x - a.x) * 0.5), static_cast<float>(std::abs(b.y - a.y) * 0.5)};
+        fill.color = pxColorRgba(120, 190, 255, 36);
+        shapes.Submit(pixie::ShapeKind::Quad, fill);
+        const std::array corners = {a, pxPoint(b.x, a.y), b, pxPoint(a.x, b.y)};
+        for (std::size_t i = 0; i < corners.size(); ++i) {
+            Line(shapes, corners[i], corners[(i + 1) % corners.size()], 1.5 * pixel, kSelected);
+        }
+    }
+
     // The wire being drawn, to the input it would end at or to the cursor; red where it may not go.
     if (IsWiring()) {
         const std::vector<pxPoint> route = Preview(world, camera, hovered);
@@ -598,7 +758,7 @@ void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, con
     }
 }
 
-void Sandbox::DrawScreen(pixie::World& /*world*/, pixie::ScreenCanvas& screen) {
+void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
     const pixie::TextStyle label{kFont, 13.0, pxColorRgba(236, 238, 245)};
     const pixie::TextStyle small{kFont, 11.0, pxColorRgba(150, 158, 176)};
     const std::optional<int> hoveredSlot = SlotAt(cursor_);
@@ -634,8 +794,31 @@ void Sandbox::DrawScreen(pixie::World& /*world*/, pixie::ScreenCanvas& screen) {
         screen.Text(name, at, label);
     }
 
+    // The toolbar, along the top: dimmed buttons have nothing to act on; the hovered one says its key.
+    const std::optional<Action> hoveredButton = ButtonAt(cursor_);
+    const pxRect first = ButtonRect(Action::Delete);
+    const pxRect end = ButtonRect(Action::Load);
+    screen.Rect(pxPoint(first.x - 6.0, first.y - 6.0), pxVec2(end.x + end.width - first.x + 12.0, first.height + 12.0), kPanel);
+    for (const Action action : kActions) {
+        const pxRect r = ButtonRect(action);
+        const bool enabled = Enabled(world, action);
+        screen.Rect(pxPoint(r.x, r.y), pxVec2(r.width, r.height),
+                    hoveredButton == action && enabled ? pxColorRgba(60, 70, 96) : pxColorRgba(30, 36, 52));
+        const pixie::TextStyle style{kFont, 13.0, enabled ? pxColorRgba(236, 238, 245) : kDim};
+        const pxVec2 size = screen.MeasureText(ActionName(action), style);
+        screen.Text(ActionName(action), pxPoint(r.x + (r.width - size.x) * 0.5, r.y + (r.height - size.y) * 0.5), style);
+    }
+    if (hoveredButton) {
+        const std::string_view hint = ActionHint(*hoveredButton);
+        const pxVec2 size = screen.MeasureText(hint, small);
+        const pxRect r = ButtonRect(*hoveredButton);
+        const pxPoint at(r.x, r.y + r.height + 12.0);
+        screen.Rect(pxPoint(at.x - 6.0, at.y - 4.0), pxVec2(size.x + 12.0, size.y + 8.0), kPanel);
+        screen.Text(hint, at, small);
+    }
+
     // The chosen piece under the cursor, faint, where a click would place it.
-    if (tool_ && !OverHotbar(cursor_) && !IsWiring()) {
+    if (tool_ && !OverHotbar(cursor_) && !OverToolbar(cursor_) && !IsWiring()) {
         const pxPoint world0 = screen.ScreenToWorld(cursor_);
         const pxPoint at = screen.WorldToScreen(Snap(world0));
         const double zoom = screen.WorldToScreen(pxPoint(1.0, 0.0)).x - screen.WorldToScreen(pxPoint(0.0, 0.0)).x;
@@ -667,7 +850,8 @@ void Sandbox::DrawScreen(pixie::World& /*world*/, pixie::ScreenCanvas& screen) {
         screen.Text("1-9 or the bar: a piece, click to place  ·  click a dot, then a ring: a wire  ·  click a source to switch it  ·  "
                     "R turn  ·  F mirror  ·  +/- inputs  ·  Ctrl+S save  ·  Ctrl+O load",
                     pxPoint(helpX, view.y - 44.0), small);
-        screen.Text("click a wire, then one of its bends: select  ·  Del remove (a selected bend alone)  ·  right click a wired ring: unwire",
+        screen.Text("drag on empty space: box  ·  click a wire, then one of its bends  ·  Del remove  ·  Ctrl+C / Ctrl+V copy, paste  ·  "
+                    "right click a wired ring: unwire",
                     pxPoint(helpX, view.y - 28.0), small);
     }
 }

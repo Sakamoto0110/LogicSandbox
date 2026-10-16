@@ -11,6 +11,7 @@
 
 #include <array>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -32,11 +33,23 @@ struct BendRef {
     std::size_t index = 0;
 };
 
-// What the player does with the circuit: the hotbar, placing pieces, selecting and moving them,
-// turning and mirroring them, wiring outputs to inputs through bends, selecting and removing wires and
-// their bends, and switching sources. It reads the host's input before each step, as the Project's
-// BeforeStep, and draws the pins, the selection, and the wire being drawn over the World, and the
-// hotbar and messages on the screen layer.
+// What the toolbar's buttons do, left to right.
+enum class Action { Delete, Copy, Paste, Save, Load };
+inline constexpr int kActionCount = 5;
+
+// What the player asks of the project, which owns the component types that saving, loading, copying,
+// and pasting need. `at` is where Ctrl + V pastes, in world units; the Paste button gives none.
+struct Command {
+    Action action = Action::Save;
+    std::optional<pxPoint> at;
+};
+
+// What the player does with the circuit: the hotbar, the toolbar, placing pieces, selecting them (by
+// click or with a box) and moving them, turning and mirroring them, wiring outputs to inputs through
+// bends, selecting and removing wires and their bends, and switching sources. It reads the host's
+// input before each step, as the Project's BeforeStep, and draws the pins, the selection, the box,
+// and the wire being drawn over the World, and the hotbar, the toolbar, and messages on the screen
+// layer.
 class Sandbox {
 public:
     // The hotbar's pieces, top to bottom; keys 1 to 9 choose the first nine.
@@ -45,6 +58,8 @@ public:
         PieceKind::Nand,  PieceKind::Nor,  PieceKind::Xnor, PieceKind::Buf, PieceKind::Relay};
     // A hotbar slot, in view pixels.
     static pxRect SlotRect(int index);
+    // A toolbar button, in view pixels, along the top beside the hotbar.
+    static pxRect ButtonRect(Action action);
     // A pin, or a selected wire's bend, is clicked within this many view pixels of it, at any zoom.
     static constexpr double kPinReach = 10.0;
     // A wire is clicked within this many view pixels of its route.
@@ -63,6 +78,14 @@ public:
     void LampLit(pixie::World& world);
     // Shows `message` to the player for a few seconds.
     void Say(pixie::World& world, std::string message);
+
+    // What the player asked of the project in the last Update, once.
+    std::optional<Command> TakeCommand();
+    // Selects exactly `entities`, as after a paste.
+    void SelectOnly(std::span<const pixie::Entity> entities);
+    // The copied pieces and wires, as WriteEntities wrote them; empty before the first copy.
+    const std::string& Clipboard() const { return clipboard_; }
+    void SetClipboard(std::string text) { clipboard_ = std::move(text); }
 
     void DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, const pixie::Camera2D& camera);
     void DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen);
@@ -93,7 +116,16 @@ private:
     void Finish(pixie::World& world, const PinRef& target);
     void Drag(pixie::World& world, const pixie::Camera2D& camera, pxPoint cursor);
     void Release(pixie::World& world, const pixie::Camera2D& camera, pxPoint cursor);
-    void Keys(pixie::World& world, const pixie::Input& input);
+    void Keys(pixie::World& world, const pixie::Camera2D& camera, const pixie::Input& input);
+    // Does a toolbar button's action: Delete here, the others through a Command.
+    void Act(pixie::World& world, Action action, std::optional<pxPoint> at);
+    // Whether a button has something to act on; a dimmed one says so when clicked.
+    bool Enabled(pixie::World& world, Action action) const;
+    // Removes the selected bend alone; without one, the selected wires and pieces.
+    void DeleteSelection(pixie::World& world);
+    // Selects what the box from boxStart_ to `cursor` holds: the pieces whose centers are in it, and
+    // the wires whose two ends are then selected.
+    void FinishBox(pixie::World& world, const pixie::Camera2D& camera, pxPoint cursor);
     // Adds `id` to the selection, or with `shift` toggles it; false when it left the selection.
     bool Select(entt::entity id, bool shift);
     // Removes the wire into the input under the cursor, if it has one.
@@ -118,6 +150,13 @@ private:
     pxPoint pressCursor_;
     std::vector<pxPoint> pressPositions_;
     bool dragging_ = false;
+    // A box being dragged from empty space: where it started, in view pixels, and the selection it
+    // adds to (empty without Shift).
+    bool boxing_ = false;
+    pxPoint boxStart_;
+    std::vector<entt::entity> boxBase_;
+    std::optional<Command> command_;
+    std::string clipboard_;
     pxPoint cursor_;
     std::string message_;
     double messageUntil_ = 0.0;

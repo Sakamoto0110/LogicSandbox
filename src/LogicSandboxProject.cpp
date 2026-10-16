@@ -10,6 +10,7 @@
 #include "pixie/runtime/ScreenCanvas.hpp"
 #include "pixie/runtime/World.hpp"
 
+#include <format>
 #include <memory>
 
 LogicSandboxProject::LogicSandboxProject() {
@@ -49,18 +50,55 @@ void LogicSandboxProject::Build(pixie::World& world, pixie::Camera2D& camera) {
 void LogicSandboxProject::BeforeStep(pixie::World& world, pixie::Camera2D& camera, const pixie::Input& input) {
     // The middle button pans and the wheel zooms, as in every view.
     pixie::SceneProject::BeforeStep(world, camera, input);
-    // Ctrl + S saves the circuit and Ctrl + O loads it, in the player's own file.
-    const bool control = input.IsDown(pixie::Key::LeftControl) || input.IsDown(pixie::Key::RightControl);
-    if (control && input.WasPressed(pixie::Key::S)) {
+    sandbox_.Update(world, camera, input);
+    if (const std::optional<Command> command = sandbox_.TakeCommand()) {
+        Run(world, *command);
+    }
+}
+
+void LogicSandboxProject::Run(pixie::World& world, const Command& command) {
+    switch (command.action) {
+    case Action::Delete:
+        break;
+    case Action::Save:
         sandbox_.Say(world, SaveCircuit(world, types_, CircuitPath(Name())).message);
-    } else if (control && input.WasPressed(pixie::Key::O)) {
+        break;
+    case Action::Load: {
         const SaveReport report = LoadCircuit(world, types_, CircuitPath(Name()));
         if (report.ok) {
             PrepareCircuit(world);
         }
         sandbox_.Say(world, report.message);
+        break;
     }
-    sandbox_.Update(world, camera, input);
+    case Action::Copy: {
+        const std::vector<pixie::Entity> pieces = sandbox_.Selection(world);
+        if (pieces.empty()) {
+            sandbox_.Say(world, "Select pieces to copy first.");
+            break;
+        }
+        const Copy copy = CopyPieces(world, types_, pieces);
+        sandbox_.SetClipboard(copy.text);
+        pastes_ = 0;
+        sandbox_.Say(world, std::format("Copied {} pieces and {} wires.", copy.pieces, copy.wires));
+        break;
+    }
+    case Action::Paste: {
+        if (sandbox_.Clipboard().empty()) {
+            sandbox_.Say(world, "Nothing copied yet: Ctrl + C copies the selected pieces.");
+            break;
+        }
+        // The button pastes beside the copy, further at each paste; Ctrl + V at the cursor.
+        if (!command.at) {
+            ++pastes_;
+        }
+        const double step = kPasteStep * pastes_;
+        const std::vector<pixie::Entity> pasted = PasteCopy(world, types_, sandbox_.Clipboard(), command.at, pxVec2(step, step));
+        sandbox_.SelectOnly(pasted);
+        sandbox_.Say(world, pasted.empty() ? "Could not paste the copy." : "Pasted.");
+        break;
+    }
+    }
 }
 
 void LogicSandboxProject::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, const pixie::Camera2D& camera) {

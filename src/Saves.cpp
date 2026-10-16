@@ -1,14 +1,18 @@
 #include "Saves.hpp"
 
 #include "Pieces.hpp"
+#include "Sandbox.hpp"
 #include "Wires.hpp"
 
+#include "pixie/runtime/Path.hpp"
 #include "pixie/runtime/Scene.hpp"
+#include "pixie/runtime/Transform2D.hpp"
 #include "pixie/runtime/UserData.hpp"
 #include "pixie/runtime/World.hpp"
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <format>
 #include <fstream>
 #include <sstream>
@@ -97,4 +101,68 @@ SaveReport LoadCircuit(pixie::World& world, const pixie::ComponentTypes& types, 
         return {false, "Could not load the circuit: " + loaded.error};
     }
     return {true, "Circuit loaded."};
+}
+
+Copy CopyPieces(pixie::World& world, const pixie::ComponentTypes& types, std::span<const pixie::Entity> pieces) {
+    Copy copy;
+    std::vector<pixie::Entity> entities;
+    const auto copied = [&](entt::entity id) {
+        return std::any_of(pieces.begin(), pieces.end(), [&](pixie::Entity p) { return p.Id() == id; });
+    };
+    for (const pixie::Entity piece : pieces) {
+        if (piece.IsAlive() && piece.TryGet<Piece>() != nullptr) {
+            entities.push_back(piece);
+            ++copy.pieces;
+        }
+    }
+    world.Each<const Wire>([&](pixie::Entity entity, const Wire& wire) {
+        if (copied(wire.from) && copied(wire.to)) {
+            entities.push_back(entity);
+            ++copy.wires;
+        }
+    });
+    const std::string meta = std::format(R"({{"kind": "copy", "pieces": {}, "wires": {}}})", copy.pieces, copy.wires);
+    copy.text = pixie::WriteEntities(world, types, entities, meta);
+    return copy;
+}
+
+std::vector<pixie::Entity> PasteCopy(pixie::World& world, const pixie::ComponentTypes& types, std::string_view text,
+                                     std::optional<pxPoint> at, pxVec2 offset) {
+    const pixie::EntitiesReport report = pixie::ReadEntities(world, types, text, pixie::SceneIds::New);
+    if (!report.ok) {
+        return {};
+    }
+    std::vector<pixie::Entity> pieces;
+    pxVec2 sum(0.0, 0.0);
+    for (const pixie::Entity entity : report.entities) {
+        if (entity.TryGet<Piece>() != nullptr) {
+            pieces.push_back(entity);
+            sum += entity.Get<pixie::Transform2D>().position - pxPoint(0.0, 0.0);
+        }
+    }
+    pxVec2 moved = offset;
+    if (at && !pieces.empty()) {
+        const pxPoint middle = pxPoint(0.0, 0.0) + sum / static_cast<double>(pieces.size());
+        moved = Sandbox::Snap(*at) - Sandbox::Snap(middle);
+    }
+    for (pixie::Entity piece : pieces) {
+        auto& transform = piece.Get<pixie::Transform2D>();
+        transform.position = transform.position + moved;
+        world.ResetInterpolation(piece);
+        UpdateLook(piece, false);
+    }
+    for (pixie::Entity entity : report.entities) {
+        if (auto* wire = entity.TryGet<Wire>()) {
+            for (pxPoint& bend : wire->bends) {
+                bend = bend + moved;
+            }
+            RouteAgain(world, entity);
+            if (auto* path = entity.TryGet<pixie::Path>()) {
+                path->color = kLow;
+                path->fillColor = kLow;
+                path->fill = 0.0;
+            }
+        }
+    }
+    return report.entities;
 }

@@ -1,8 +1,16 @@
 #pragma once
 
+#include "pixie/runtime/Entity.hpp"
+
+#include <pixie/math/pxVec.hpp>
+#include <pixie/pxPoint.hpp>
+
 #include <filesystem>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace pixie {
 class ComponentTypes;
@@ -31,3 +39,19 @@ SaveReport SaveCircuit(pixie::World& world, const pixie::ComponentTypes& types, 
 // changes when there is no file, or when it is not a circuit this game reads. The loaded circuit
 // still needs its looks, routes, and dark wires (the project's PrepareCircuit). Not during a step.
 SaveReport LoadCircuit(pixie::World& world, const pixie::ComponentTypes& types, const std::filesystem::path& path);
+
+// A copy of some pieces and the wires between them, in the same form, with the meta
+// {"kind": "copy", ...}; wires with an end outside `pieces` are left out.
+struct Copy {
+    std::string text;
+    int pieces = 0;
+    int wires = 0;
+};
+Copy CopyPieces(pixie::World& world, const pixie::ComponentTypes& types, std::span<const pixie::Entity> pieces);
+
+// Adds a copy's pieces and wires to the World under new scene IDs, its wires between the new pieces,
+// moved so that the pieces' middle lands on `at` (snapped to the grid), or else by `offset`; each
+// piece gets its look and each wire its route, dark. Returns what it added; nothing when the copy
+// cannot be read. Not during a step.
+std::vector<pixie::Entity> PasteCopy(pixie::World& world, const pixie::ComponentTypes& types, std::string_view text,
+                                     std::optional<pxPoint> at, pxVec2 offset);
