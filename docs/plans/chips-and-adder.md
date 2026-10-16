@@ -1,6 +1,6 @@
 # Plan: chips, and an 8-bit adder
 
-**Status:** in progress (2026-10-16). The owner's request: a new anchor, an 8-bit adder built in the
+**Status:** done (2026-10-16): see the README. The owner's request: a new anchor, an 8-bit adder built in the
 sandbox; a template becomes a box ("chip") showing its pins, and zooming in shows its gates; clocks
 and anything else needed; any change to the engine, the C API, or the editor is allowed. Decided
 with the owner: a chip's pins are its sources and lamps **and** new port pieces; semantic zoom; a

@@ -1,14 +1,16 @@
 # LogicSandbox
 
-A sandbox of logic circuits on PixieEngine: place gates, power sources, lamps, and relays, wire
-outputs to inputs, and light a lamp. Stage 1 of the engine's PIXIE-PROPOSAL-009 (PIXIE-TODO-032);
-stage 1.5 adds saves and templates.
+A sandbox of logic circuits on PixieEngine: place gates, power sources, lamps, relays, ports, and
+clocks, wire outputs to inputs, and light a lamp; save parts of a circuit as templates, which come
+back as chips, boxes with pins you can zoom into. Stage 1 and 1.5 of the engine's PIXIE-PROPOSAL-009
+(PIXIE-TODO-032 to 035); stage 2 (PIXIE-TODO-036), its anchor an 8-bit adder built of chips, is the
+start scene.
 
 ## Play
 
 | Input | Effect |
 |---|---|
-| 1 to 9, or a click on the bar | Chooses a piece: power source, lamp, AND, OR, NOT, XOR, NAND, NOR, XNOR; BUF and the relay from the bar |
+| 1 to 9, or a click on the bar | Chooses a piece: power source, lamp, AND, OR, NOT, XOR, NAND, NOR, XNOR; BUF, the relay, the In and Out ports, and the clock from the bar |
 | Left click on empty space | Places the chosen piece there, on a grid of 16 units; places another on the next click |
 | Esc, right click | Puts the chosen piece down (or cancels a wire) |
 | Right click on a ring with a wire | Removes that wire, when no wire is being drawn and no piece is chosen |
@@ -17,16 +19,19 @@ stage 1.5 adds saves and templates.
 | Click on a bend of a selected wire | Selects that bend (drawn filled; the wire's other bends are rings) |
 | Drag a piece | Moves the selection; wires follow |
 | Drag on empty space | A box: selects the pieces whose centers are in it and the wires between them; Shift adds to the selection |
-| Click a power source | Switches it on or off |
+| Click a power source, or an In port with no wire into it | Switches it on or off |
+| Click a clock | Starts or stops it |
 | R / F | Turns the selection a quarter / mirrors it |
-| + / - | More or fewer inputs on the selected gates (1 to 4; wires to removed inputs go) |
+| + / - | More or fewer inputs on the selected gates (1 to 4; wires to removed inputs go); a selected clock's half period halved or doubled (1/16 s to 8 s) |
+| L | Types the label of the one selected piece (as a template's name); Enter sets it |
+| X | Takes the selected chips apart into loose pieces |
 | Del | Removes the selected bend, and the wire routes again through the others; without one, the selected wires and pieces, with the pieces' wires |
-| Middle drag, wheel | Pans, and zooms around the cursor |
+| Middle drag, wheel | Pans, and zooms around the cursor; a chip opens once it is 160 pixels tall on screen |
 | Ctrl + C | Copies the selected pieces and the wires between them |
 | Ctrl + V | Pastes the copy around the cursor, with new pieces, selected |
 | Tab | Switches the hotbar between the pieces and the templates |
 | 1 to 9, 0 (Templates page) | Chooses one of the first nine templates, or opens the menu of all; a click on a slot or a row does the same |
-| Left click with a template chosen | Places it with its middle at the mouse, new and selected; places another on the next click |
+| Left click with a template chosen | Places it as a chip at the mouse, new and selected; places another on the next click |
 | T | Makes the selected pieces a template: type its name (letters, digits, spaces, -), Enter saves, Esc gives up |
 | Ctrl + S | Saves the circuit, replacing the last save |
 | Ctrl + O | Replaces the circuit with the saved one; signals start dark and run again |
@@ -40,18 +45,39 @@ A change of an output runs down its wires at 240 units per second, drawn as the 
 changing from its start; a piece evaluates one step after a change reaches it, so a loop oscillates
 at a pace you can watch. When a lamp lights, the game says so, and the sandbox goes on.
 
-The toolbar along the top, beside the hotbar, has Delete, Copy, Paste, Template, Save, and Load,
-which do what Del, Ctrl + C, Ctrl + V, T, Ctrl + S, and Ctrl + O do, except that the Paste button pastes 32 units
+The toolbar along the top, beside the hotbar, has Delete, Copy, Paste, Template, Explode, Save, and
+Load, which do what Del, Ctrl + C, Ctrl + V, T, X, Ctrl + S, and Ctrl + O do, except that the Paste button pastes 32 units
 aside from the copy, further at each paste. A button with nothing to act on is dimmed, and a hovered
 one names its key. The copy stays in the game, not in the system's clipboard.
 
+An **In port** has an input and an output: its output is its input when a wire comes into it, else
+its switch. An **Out port** passes its input on and lights when high. A **clock** flips its output
+every half period while it runs. Any piece can carry a label (L), drawn inside a port's box and under
+anything else once it is large enough on screen to read.
+
 A template is a part of a circuit kept under a name, in `templates/<name>.json` in the game's folder
-of player files; one of the same name is replaced. Its meta holds the name, its inputs (input pins
-not fed from inside it), its outputs (output pins that feed nothing inside it), and its pieces and
-wires. The hotbar's Templates page lists them by name: each slot shows the start of its name and its
-inputs > outputs, and a hovered one says the whole; the tenth slot, "...", opens a menu of them all.
-The name is typed from the keys as on a US layout, without accents: the engine's input has no typed
-text yet.
+of player files; one of the same name is replaced. Its pins are its power sources and In ports
+(inputs) and its lamps and Out ports (outputs). Its meta holds the name, its inputs and outputs, and
+its pieces and wires. The hotbar's Templates page lists them by name: each slot shows the start of
+its name and its inputs > outputs, and a hovered one says the whole; the tenth slot, "...", opens a
+menu of them all. The name is typed from the keys as on a US layout, without accents: the engine's
+input has no typed text yet.
+
+A placed template is a **chip**: a box with its name, its inputs on the left and its outputs on the
+right, top to bottom as its ports lie, labelled by their labels. Its circuit runs inside it: a signal
+into a pin reaches the port behind it, and a port's change comes out of its pin. Zoomed out, a chip
+is closed; once its box is 160 pixels tall on screen it opens, and its gates and wires show inside it
+at its scale, still running, chips inside chips opening the same way. A chip is read-only: X takes it
+apart into its loose pieces at full size, its outside wires on its ports (a source or a lamp that was
+a pin becomes an In or Out port). Saving, copying, deleting, and making templates take a chip with
+everything inside it.
+
+**The 8-bit adder**, the start scene: a half adder (an XOR and an AND), a full adder of two half-adder
+chips and an OR, and an 8-bit ripple adder of eight full-adder chips, between 17 switches (Cin, A0 to
+A7, B0 to B7) and 9 lights (S0 to S7, Cout), set to 100 + 55 = 155. Click the switches to add other
+numbers, and zoom into the chip to watch the carry ripple through the full adders, down to the gates.
+`examples/templates/` holds the three templates; `logic-tests --write-adder` also puts them in the
+player's templates folder, so they are on the Templates page.
 
 The circuit has one save, `circuit.json` in the game's folder of player files
 (`%APPDATA%\LogicSandbox\` on Windows). Ctrl + S and Ctrl + O ask nothing first; the message says
@@ -61,15 +87,20 @@ different files, so nothing is lost.
 
 ## The project
 
-- `LogicSandbox.pixie` and `scenes/main.scene`: the project and its circuit, two sources into an AND
-  and the AND into a lamp through a bend. The editor opens and saves it; `logic-tests --write-scene
-  scenes/main.scene` makes it again with the tests' gestures.
+- `LogicSandbox.pixie` and `scenes/adder8.scene`, its start scene: the 8-bit adder's demo, made by
+  `logic-tests --write-adder scenes/adder8.scene examples/templates`, which also makes the templates in
+  `examples/templates/` and the player's templates folder. `scenes/main.scene`: stage 1's circuit, two
+  sources into an AND and the AND into a lamp through a bend, made by `logic-tests --write-scene
+  scenes/main.scene` with the tests' gestures. The editor opens and saves the start scene.
 - `assets/`: from the shared resources, never edited here: the `logic-gates` sprites (`vdr cp
   [logic,sprite] ./assets/`), `gates.json` (`vdr cp gates.json ./assets/`), and Inter with its license
   (`vdr cp inter ./assets/`). The world draws the 256-pixel sprites, the bar the 32-pixel ones.
 - `src/`: the game, built as the static library `LogicSandbox-game`.
   - `Pieces`: what a piece is, its truth table, its look, and its pins, at the anchors of
-    `gates.json` turned and mirrored with the piece (`SpritePoint`).
+    `gates.json` turned and mirrored with the piece (`SpritePoint`), or on a box's sides.
+  - `Chips`: a placed template as a chip, the `Inside` and `Chip` components, the content's place in
+    the World (`PlaceContents`, hiding a closed chip's content with the engine's `visible`), and
+    exploding a chip.
   - `GateShapes`: `gates.json`, built into the game by `CMakeLists.txt`, so it is never read at run
     time.
   - `Wires`: routes (horizontal and vertical runs through the bends, rounded by the engine's
@@ -77,14 +108,18 @@ different files, so nothing is lost.
   - `Saves`: the player's save of the circuit, every piece and wire as a set of entities with the
     meta `{"kind": "circuit", "pieces": N, "wires": M}`, copy and paste in the same form, pasted
     under new scene IDs, and templates (`CountPins`, `SaveTemplate`, `ListTemplates`, `PlaceTemplate`).
-  - `Signals`: one step of the circuit, which does not depend on the order entities are visited in.
+  - `Signals`: one step of the circuit, which does not depend on the order entities are visited in:
+    clocks, chips and their ports, and wires measured in world units.
   - `Sandbox`: the player's gestures, the pins, the selection and its box, the wire being drawn, the
     bar, the toolbar, and the messages.
   - `LogicSandboxProject`: the `Project` the engine runs.
 - `tests/`: the game's own tests (`logic-tests`), with the engine's test harness copied in. They
   keep their saves in a temporary folder of their own (`PIXIE_USER_DATA`), never the player's.
+  `Adder.hpp` builds the adder's templates and demo, for the tests and `--write-adder`.
+- `docs/plans/`: the plans the work followed.
 
-`Piece` and `Wire` are the scene's components; what a signal is doing is the game's and is not saved.
+`Piece`, `Wire`, `Inside`, and `Chip` are the scene's components; what a signal is doing is the
+game's and is not saved.
 
 ## Build, play, and test
 
@@ -101,11 +136,13 @@ ctest --test-dir build -C Release
 The player takes the engine's options (`--quit-after`, `--screenshot`, `--ups`, ...). `build/` and
 `bin/` are made by the build.
 
-Last built and tested against PixieEngine `f425cb6`.
+Last built and tested against PixieEngine `dc758e3` (which adds `visible` to drawables).
 
 ## What only real input can check
 
-The tests drive the game with input written by hand; computer use is not used. These need a person:
+The tests drive the game with input written by hand. Stage 2 was also played with computer use
+(the wheel to zoom into the 8-bit adder down to a half adder's gates, clicks on its switches), which
+found two of its fixes. These still need a person:
 
 - whether 10 view pixels around a pin is easy to hit, and the 18 pixels a wire snaps from feel right;
 - how pins grow under the mouse, and whether lit and dimmed inputs read clearly while wiring;
@@ -115,4 +152,6 @@ The tests drive the game with input written by hand; computer use is not used. T
   (the rule is checked when a wire is made, not when a piece moves); the same after removing a bend;
 - whether 6 view pixels around a wire is easy to hit, and whether a selected wire, its bends, and the
   selected bend read clearly;
-- the signal's pace (240 units per second) and the look of a front running down a wire.
+- the signal's pace (240 units per second) and the look of a front running down a wire;
+- the zoom at which a chip opens (160 pixels), and how its content and labels read at each depth;
+- whether ports' labels inside their boxes, and chips' pin labels, are readable when small.
