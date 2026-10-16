@@ -49,14 +49,6 @@ int InputSide(const GateShape& shape, int count) {
     return GateShape::kLeft;
 }
 
-// A point of a relay's own space in the World: mirrored by the sign of the scale's X, then turned.
-pxPoint RelayPoint(const pixie::Transform2D& transform, pxPoint local) {
-    const double x = transform.scale.x < 0.0 ? -local.x : local.x;
-    const double c = std::cos(transform.rotation);
-    const double s = std::sin(transform.rotation);
-    return pxPoint(transform.position.x + c * x - s * local.y, transform.position.y + s * x + c * local.y);
-}
-
 pxVec2 Normalized(pxVec2 v) {
     const double length = std::hypot(v.x, v.y);
     return length > 0.0 ? v / length : pxVec2(1.0, 0.0);
@@ -249,18 +241,19 @@ PieceGeometry GeometryOf(const Piece& piece, const pixie::Transform2D& transform
     }
 
     if (piece.kind == PieceKind::Relay) {
+        // A relay's own space is a box's: scaled with its transform, so it shrinks inside a chip.
         const auto pin = [&](double side) {
             Pin p;
-            p.base = RelayPoint(transform, pxPoint(side * kRelayRadius, 0.0));
-            p.end = RelayPoint(transform, pxPoint(side * (kRelayRadius + kStub), 0.0));
+            p.base = BoxPoint(transform, pxPoint(side * kRelayRadius, 0.0));
+            p.end = BoxPoint(transform, pxPoint(side * (kRelayRadius + kStub), 0.0));
             p.out = Normalized(p.end - p.base);
             return p;
         };
         geometry.inputs.push_back(pin(-1.0));
         geometry.outputs.push_back(pin(1.0));
         const double r = kRelayRadius;
-        geometry.body = {RelayPoint(transform, pxPoint(-r, -r)), RelayPoint(transform, pxPoint(r, -r)),
-                         RelayPoint(transform, pxPoint(r, r)), RelayPoint(transform, pxPoint(-r, r))};
+        geometry.body = {BoxPoint(transform, pxPoint(-r, -r)), BoxPoint(transform, pxPoint(r, -r)),
+                         BoxPoint(transform, pxPoint(r, r)), BoxPoint(transform, pxPoint(-r, r))};
         return geometry;
     }
 
@@ -270,12 +263,14 @@ PieceGeometry GeometryOf(const Piece& piece, const pixie::Transform2D& transform
     }
     const pixie::Sprite sprite = PieceSprite();
     const auto at = [&](pxPoint uv) { return pixie::SpritePoint(sprite, transform, SpritePixels(), uv); };
+    // The stub scales with the piece: kStub long at its usual size, shorter inside a chip.
+    const double stub = kStub * std::abs(transform.scale.y) * kSpritePixels / kPieceSize;
     const auto pin = [&](pxPoint anchor, int side) {
         const pxPoint normal = SideNormal(side);
         Pin p;
         p.base = at(anchor);
         p.out = Normalized(at(pxPoint(anchor.x + normal.x * 0.01, anchor.y + normal.y * 0.01)) - p.base);
-        p.end = p.base + p.out * kStub;
+        p.end = p.base + p.out * stub;
         return p;
     };
     if (count > 0) {

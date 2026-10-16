@@ -81,8 +81,9 @@ bool RouteAgain(pixie::World& world, pixie::Entity wire);
 // Routes again every wire that starts or ends at `piece`.
 void RouteWiresOf(pixie::World& world, pixie::Entity piece);
 // Routes every wire again; with `removeBroken`, destroys those whose ends are gone, which are
-// otherwise left as they were.
-void RouteAllWires(pixie::World& world, bool removeBroken);
+// otherwise left as they were. Without `inside`, only the wires at the top: those inside chips keep
+// their routes in their chips' content space, where nothing moves.
+void RouteAllWires(pixie::World& world, bool removeBroken, bool inside = true);
 
 // The wires that start or end at `piece`, and the one that feeds its input `pin`, if any.
 std::vector<pixie::Entity> WiresOf(pixie::World& world, pixie::Entity piece);

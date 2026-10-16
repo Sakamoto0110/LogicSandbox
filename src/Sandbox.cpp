@@ -13,6 +13,7 @@
 #include <cmath>
 #include <format>
 #include <numbers>
+#include <unordered_map>
 
 namespace {
 
@@ -781,7 +782,16 @@ void Sandbox::Press(pixie::World& world, const pixie::Camera2D& camera, const pi
     if (OverToolbar(cursor_)) {
         return;
     }
-    const std::optional<PinRef> pin = PinAt(world, camera, cursor_);
+    std::optional<PinRef> pin = PinAt(world, camera, cursor_);
+    // On a piece's body, the body wins over its pins, unless the cursor is right on a pin's end: on a
+    // small box, the pins' reach covers it.
+    if (pin && !IsWiring() && PieceAt(world, camera, cursor_)) {
+        const auto geometry = GeometryOf(pin->piece);
+        const auto& pins = pin->output ? geometry->outputs : geometry->inputs;
+        if (Distance(camera.WorldToScreen(pins[static_cast<std::size_t>(pin->index)].end), cursor_) > kPinOnEnd) {
+            pin.reset();
+        }
+    }
     if (IsWiring()) {
         // The input right under the cursor first, so a taken one says so instead of snapping to its
         // neighbour; then a valid one near it.
@@ -956,6 +966,19 @@ void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, con
             }
         });
 
+    // What has arrived at every input, read once for the frame.
+    std::unordered_map<entt::entity, std::vector<bool>> arrived;
+    world.Each<const Wire, const WireState>([&](pixie::Entity, const Wire& wire, const WireState& state) {
+        if (wire.toPin < 0) {
+            return;
+        }
+        std::vector<bool>& values = arrived[wire.to];
+        if (values.size() <= static_cast<std::size_t>(wire.toPin)) {
+            values.resize(static_cast<std::size_t>(wire.toPin) + 1, false);
+        }
+        values[static_cast<std::size_t>(wire.toPin)] = state.arrived;
+    });
+
     // Every shown piece's pins: a stub ending in a dot (an output) or a ring (an input). Those at the
     // top react to the cursor; those inside an open chip are drawn at its scale.
     world.Each<const Piece, const pixie::Transform2D>(
@@ -976,7 +999,9 @@ void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, con
                 Line(shapes, pin.base, pin.end, 2.0 * size, color);
                 Disc(shapes, pixie::ShapeKind::Circle, pin.end, (hot ? 6.0 : 3.5) * size, hot ? pxColorRgba(255, 255, 255) : color);
             }
-            const std::vector<bool> inputs = InputsOf(world, entity);
+            static const std::vector<bool> none;
+            const auto found = arrived.find(entity.Id());
+            const std::vector<bool>& inputs = found != arrived.end() ? found->second : none;
             for (std::size_t i = 0; i < geometry.inputs.size(); ++i) {
                 const Pin& pin = geometry.inputs[i];
                 const PinRef ref{entity, false, static_cast<int>(i)};
@@ -1115,7 +1140,10 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
         }
         const pxPoint center = screen.WorldToScreen(transform.position);
         const pxVec2 size = screen.MeasureText(piece.label, pinStyle);
-        screen.Text(piece.label, pxPoint(center.x - size.x * 0.5, center.y + tall * 0.5 + 3.0), pinStyle);
+        // Inside a port's box, which sits a pin's pitch from the next; under anything else.
+        const bool port = piece.kind == PieceKind::In || piece.kind == PieceKind::Out;
+        const double y = port ? center.y - size.y * 0.5 : center.y + tall * 0.5 + 3.0;
+        screen.Text(piece.label, pxPoint(center.x - size.x * 0.5, y), pinStyle);
     });
 
     // The hotbar, on the left: the pieces, or the templates (Tab), with the page's name under it.

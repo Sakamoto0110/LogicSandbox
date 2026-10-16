@@ -2,5 +2,5 @@
   "format": "pixie-project",
   "version": 1,
   "name": "LogicSandbox",
-  "startScene": "scenes/main.scene"
+  "startScene": "scenes/adder8.scene"
 }

@@ -78,6 +78,8 @@ public:
     static pxRect MenuRowRect(int index);
     // A pin, or a selected wire's bend, is clicked within this many view pixels of it, at any zoom.
     static constexpr double kPinReach = 10.0;
+    // On a piece's body, a pin is clicked only within this many view pixels of its end.
+    static constexpr double kPinOnEnd = 4.0;
     // A wire is clicked within this many view pixels of its route.
     static constexpr double kWireReach = 6.0;
     // While wiring, the wire snaps to a valid input within this many view pixels.

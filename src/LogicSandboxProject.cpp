@@ -128,7 +128,7 @@ void LogicSandboxProject::DrawOverlay(pixie::World& world, pixie::ShapeRenderer&
     // A piece moved by a tool (the editor, in edit mode) takes its wires along. Wires whose ends a
     // tool removed are kept, so its undo brings the piece back wired. Chips carry their content, shown
     // when they are open on screen.
-    RouteAllWires(world, false);
+    RouteAllWires(world, false, false);
     PlaceContents(world, &camera);
     sandbox_.DrawOverlay(world, shapes, camera);
 }

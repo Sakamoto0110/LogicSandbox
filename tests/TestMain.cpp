@@ -1,3 +1,4 @@
+#include "Adder.hpp"
 #include "Check.hpp"
 #include "Rig.hpp"
 
@@ -29,8 +30,39 @@ void UseTestUserData() {
 
 // logic-tests runs every test; logic-tests --write-scene <file> builds the demo circuit with the
 // same gestures the tests use, plays it until the lamp is lit, and saves it as a scene, which is
-// how the project's scenes/main.scene is made.
+// how the project's scenes/main.scene is made. logic-tests --write-adder <scene> <folder> builds the
+// half adder, full adder, and 8-bit adder templates into the player's templates folder, copies them
+// to <folder>, and saves the 8-bit adder's demo, settled, as <scene>: how scenes/adder8.scene and
+// examples/templates/ are made.
 int main(int argc, char** argv) {
+    if (argc == 4 && std::string_view(argv[1]) == "--write-adder") {
+        const std::filesystem::path templates = TemplatesFolder("LogicSandbox");
+        if (templates.empty() || !adder::BuildAll(templates)) {
+            std::fprintf(stderr, "the adder's templates could not be built\n");
+            return 1;
+        }
+        std::error_code error;
+        std::filesystem::create_directories(argv[3], error);
+        for (const std::string_view name : {adder::kHalf, adder::kFull, adder::kEight}) {
+            const std::string file = std::string(name) + ".json";
+            std::filesystem::copy_file(templates / file, std::filesystem::path(argv[3]) / file,
+                                       std::filesystem::copy_options::overwrite_existing, error);
+        }
+        Rig rig;
+        adder::Demo demo = adder::BuildDemo8(rig, templates);
+        const int sum = adder::Settle(rig, [&] { return adder::Read(demo); });
+        if (sum != 155) {
+            std::fprintf(stderr, "the demo adds 100 + 55 to %d\n", sum);
+            return 1;
+        }
+        const pixie::SceneReport report = pixie::SaveSceneFile(rig.world, rig.types, argv[2]);
+        if (!report.ok) {
+            std::fprintf(stderr, "%s\n", report.error.c_str());
+            return 1;
+        }
+        std::printf("wrote %s and the templates in %s and %s\n", argv[2], templates.string().c_str(), argv[3]);
+        return 0;
+    }
     if (argc == 3 && std::string_view(argv[1]) == "--write-scene") {
         Rig rig;
         const pixie::Entity lamp = BuildDemo(rig);

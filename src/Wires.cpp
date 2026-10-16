@@ -270,9 +270,12 @@ void RouteWiresOf(pixie::World& world, pixie::Entity piece) {
     }
 }
 
-void RouteAllWires(pixie::World& world, bool removeBroken) {
+void RouteAllWires(pixie::World& world, bool removeBroken, bool inside) {
     std::vector<pixie::Entity> broken;
     world.Each<const Wire>([&](pixie::Entity entity, const Wire&) {
+        if (!inside && entity.Has<Inside>()) {
+            return;
+        }
         if (!RouteAgain(world, entity) && removeBroken) {
             broken.push_back(entity);
         }

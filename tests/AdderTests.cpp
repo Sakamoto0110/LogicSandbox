@@ -256,3 +256,47 @@ TEST(LLabelsAPiece) {
     rig.Press(pixie::Key::Enter);
     CHECK(port.Get<Piece>().label == "A0" && !rig.Game().IsNaming());
 }
+
+// Inside a chip, every wire's route starts at its output pin and ends at its input pin, in the
+// chip's content space, at every depth.
+TEST(RoutesInsideChipsMeetTheirPins) {
+    CHECK(Fresh());
+    Rig rig;
+    const pixie::Entity chip = adder::Place(rig, adder::kEight, Folder(), pxPoint(0.0, 0.0));
+    int wires = 0;
+    int off = 0;
+    for (const pixie::Entity e : ContentsOf(rig.world, chip)) {
+        const auto* wire = e.TryGet<::Wire>();
+        if (wire == nullptr) {
+            continue;
+        }
+        ++wires;
+        const pixie::Entity from = rig.world.Wrap(wire->from);
+        const pixie::Entity to = rig.world.Wrap(wire->to);
+        const auto start = GeometryOf(from.Get<Piece>(), LocalTransform(from.Get<Inside>())).Output(static_cast<std::size_t>(wire->fromPin));
+        const auto end = GeometryOf(to.Get<Piece>(), LocalTransform(to.Get<Inside>())).inputs[static_cast<std::size_t>(wire->toPin)];
+        const std::vector<pxPoint>& points = e.Get<pixie::Path>().points;
+        const bool meets = start && std::hypot(points.front().x - start->end.x, points.front().y - start->end.y) < 1e-6 &&
+                           std::hypot(points.back().x - end.end.x, points.back().y - end.end.y) < 1e-6;
+        if (!meets && off++ < 5) {
+            std::printf("  off: %s pin %d -> %s pin %d, route (%.1f, %.1f) .. (%.1f, %.1f), pins (%.1f, %.1f) .. (%.1f, %.1f)\n",
+                        std::string(DisplayName(from.Get<Piece>().kind)).c_str(), wire->fromPin,
+                        std::string(DisplayName(to.Get<Piece>().kind)).c_str(), wire->toPin, points.front().x, points.front().y,
+                        points.back().x, points.back().y, start ? start->end.x : 0.0, start ? start->end.y : 0.0, end.end.x, end.end.y);
+        }
+    }
+    CHECK(wires > 100 && off == 0);
+}
+
+// A click on a small port's box switches it, though its pins' reach covers the box.
+TEST(AClickOnASmallPortSwitchesIt) {
+    Rig rig;
+    const pixie::Entity port = CreatePiece(rig.world, PieceKind::In, pxPoint(0.0, 0.0));
+    rig.camera.SetZoom(0.45);
+    CHECK(!port.Get<Piece>().on);
+    rig.Click(rig.Screen(pxPoint(0.0, 0.0)));
+    CHECK(port.Get<Piece>().on);
+    // Right on its output's end, a click still starts a wire.
+    rig.Click(rig.OutputEnd(port));
+    CHECK(rig.Game().IsWiring());
+}
