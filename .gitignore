@@ -1,0 +1,5 @@
+# Made by the build: the engine's and the game's binaries.
+build/
+bin/
+# Made by Visual Studio when it opens the folder.
+.vs/

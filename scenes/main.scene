@@ -1,0 +1,217 @@
+{
+  "format": "pixie-scene",
+  "version": 1,
+  "seed": 1,
+  "entities": [
+    {
+      "id": "636609c73af0d771",
+      "name": "power source",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-256.0, -64.0],
+          "rotation": 0.0,
+          "scale": [0.25, 0.25]
+        },
+        "Sprite": {
+          "v": 1,
+          "image": "assets/power-on-256.png",
+          "region": [0.0, 0.0, 0.0, 0.0],
+          "pivot": [0.5, 0.5],
+          "color": [255, 255, 255, 255],
+          "layer": 0,
+          "filter": "Smooth"
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Power",
+          "inputs": 0,
+          "on": true
+        }
+      }
+    },
+    {
+      "id": "8699a54125adce23",
+      "name": "power source",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-256.0, 64.0],
+          "rotation": 0.0,
+          "scale": [0.25, 0.25]
+        },
+        "Sprite": {
+          "v": 1,
+          "image": "assets/power-on-256.png",
+          "region": [0.0, 0.0, 0.0, 0.0],
+          "pivot": [0.5, 0.5],
+          "color": [255, 255, 255, 255],
+          "layer": 0,
+          "filter": "Smooth"
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Power",
+          "inputs": 0,
+          "on": true
+        }
+      }
+    },
+    {
+      "id": "b6aab851b736b765",
+      "name": "AND",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-64.0, 0.0],
+          "rotation": 0.0,
+          "scale": [0.25, 0.25]
+        },
+        "Sprite": {
+          "v": 1,
+          "image": "assets/gate-and-256.png",
+          "region": [0.0, 0.0, 0.0, 0.0],
+          "pivot": [0.5, 0.5],
+          "color": [222, 228, 240, 255],
+          "layer": 0,
+          "filter": "Smooth"
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "And",
+          "inputs": 2,
+          "on": true
+        }
+      }
+    },
+    {
+      "id": "fc435f3be7c9e0c7",
+      "name": "lamp",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [176.0, -112.0],
+          "rotation": 0.0,
+          "scale": [0.25, 0.25]
+        },
+        "Sprite": {
+          "v": 1,
+          "image": "assets/lamp-on-256.png",
+          "region": [0.0, 0.0, 0.0, 0.0],
+          "pivot": [0.5, 0.5],
+          "color": [255, 255, 255, 255],
+          "layer": 0,
+          "filter": "Smooth"
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Lamp",
+          "inputs": 1,
+          "on": true
+        }
+      }
+    },
+    {
+      "id": "a2d80251c8890231",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-224.24, -64.0],
+            [-114.32, -64.0],
+            [-114.32, -5.9712],
+            [-98.32, -5.9712]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [255, 210, 74, 255],
+          "fillColor": [255, 210, 74, 255],
+          "fill": 1.0
+        },
+        "Wire": {
+          "v": 1,
+          "from": "636609c73af0d771",
+          "to": "b6aab851b736b765",
+          "toPin": 0,
+          "bends": []
+        }
+      }
+    },
+    {
+      "id": "4c8a288a3e59533c",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-224.24, 64.0],
+            [-114.32, 64.0],
+            [-114.32, 5.971200000000003],
+            [-98.32, 5.971200000000003]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [255, 210, 74, 255],
+          "fillColor": [255, 210, 74, 255],
+          "fill": 1.0
+        },
+        "Wire": {
+          "v": 1,
+          "from": "8699a54125adce23",
+          "to": "b6aab851b736b765",
+          "toPin": 1,
+          "bends": []
+        }
+      }
+    },
+    {
+      "id": "89541c7c7846e578",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-29.68, 0.0],
+            [96.0, 0.0],
+            [96.0, -60.400000000000006],
+            [176.0, -60.400000000000006],
+            [176.0, -76.4]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [255, 210, 74, 255],
+          "fillColor": [255, 210, 74, 255],
+          "fill": 1.0
+        },
+        "Wire": {
+          "v": 1,
+          "from": "b6aab851b736b765",
+          "to": "fc435f3be7c9e0c7",
+          "toPin": 0,
+          "bends": [
+            [96.0, 0.0]
+          ]
+        }
+      }
+    }
+  ]
+}
