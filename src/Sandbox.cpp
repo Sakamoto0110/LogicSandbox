@@ -1063,6 +1063,61 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
     const pixie::TextStyle small{kFont, 11.0, pxColorRgba(150, 158, 176)};
     const std::optional<int> hoveredSlot = SlotAt(cursor_);
 
+    // Labels in the World, under the interface: a chip's name and its pins' labels, and the labels of
+    // ports, sources, lamps, and clocks, once they are large enough on screen to read.
+    const double zoom = screen.WorldToScreen(pxPoint(1.0, 0.0)).x - screen.WorldToScreen(pxPoint(0.0, 0.0)).x;
+    const pixie::TextStyle nameStyle{kFont, 12.0, kBody};
+    const pixie::TextStyle pinStyle{kFont, 10.0, pxColorRgba(200, 206, 220)};
+    world.Each<const Piece, const pixie::Transform2D>([&](pixie::Entity entity, const Piece& piece, const pixie::Transform2D& transform) {
+        if (!Shown(entity)) {
+            return;
+        }
+        const double scale = std::abs(transform.scale.x);
+        if (piece.kind == PieceKind::Chip) {
+            const pxVec2 half = BoxHalfSize(piece);
+            const double height = 2.0 * half.y * scale * zoom;
+            if (height < 18.0) {
+                return;
+            }
+            const pxPoint center = screen.WorldToScreen(transform.position);
+            const std::string name = entity.Has<Chip>() ? entity.Get<Chip>().name : piece.label;
+            const pxVec2 size = screen.MeasureText(name, nameStyle);
+            // Inside the top of a closed chip, above an open one.
+            const double y = height >= kChipOpenPixels ? center.y - height * 0.5 - size.y - 4.0 : center.y - height * 0.5 + 4.0;
+            screen.Text(name, pxPoint(center.x - size.x * 0.5, y), nameStyle);
+            if (kPinPitch * scale * zoom < 12.0) {
+                return;
+            }
+            const ChipPorts ports = PortsOf(world, entity);
+            const PieceGeometry geometry = GeometryOf(piece, transform);
+            for (std::size_t i = 0; i < geometry.inputs.size() && i < ports.inputs.size(); ++i) {
+                const std::string& text = ports.inputs[i] ? ports.inputs[i].Get<Piece>().label : std::string();
+                const pxPoint at = screen.WorldToScreen(geometry.inputs[i].base);
+                const pxVec2 textSize = screen.MeasureText(text, pinStyle);
+                screen.Text(text, pxPoint(at.x + 4.0, at.y - textSize.y * 0.5), pinStyle);
+            }
+            for (std::size_t i = 0; i < geometry.outputs.size() && i < ports.outputs.size(); ++i) {
+                const std::string& text = ports.outputs[i] ? ports.outputs[i].Get<Piece>().label : std::string();
+                const pxPoint at = screen.WorldToScreen(geometry.outputs[i].base);
+                const pxVec2 textSize = screen.MeasureText(text, pinStyle);
+                screen.Text(text, pxPoint(at.x - textSize.x - 4.0, at.y - textSize.y * 0.5), pinStyle);
+            }
+            return;
+        }
+        if (piece.label.empty()) {
+            return;
+        }
+        // A piece's size on screen: a box's height, or a sprite's.
+        const double tall = IsBox(piece.kind) ? 2.0 * BoxHalfSize(piece).y * scale * zoom
+                                              : (piece.kind == PieceKind::Relay ? 2.0 * kRelayRadius * scale : kSpritePixels * scale) * zoom;
+        if (tall < 12.0) {
+            return;
+        }
+        const pxPoint center = screen.WorldToScreen(transform.position);
+        const pxVec2 size = screen.MeasureText(piece.label, pinStyle);
+        screen.Text(piece.label, pxPoint(center.x - size.x * 0.5, center.y + tall * 0.5 + 3.0), pinStyle);
+    });
+
     // The hotbar, on the left: the pieces, or the templates (Tab), with the page's name under it.
     const pxRect last = SlotRect(kHotbarCount - 1);
     screen.Rect(pxPoint(kHotbarMargin - 6.0, kHotbarMargin - 6.0), pxVec2(kSlot + 12.0, last.y + last.height - kHotbarMargin + 34.0),
@@ -1189,7 +1244,6 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
     if (tool_ && !OverHotbar(cursor_) && !OverToolbar(cursor_) && !IsWiring()) {
         const pxPoint world0 = screen.ScreenToWorld(cursor_);
         const pxPoint at = screen.WorldToScreen(Snap(world0));
-        const double zoom = screen.WorldToScreen(pxPoint(1.0, 0.0)).x - screen.WorldToScreen(pxPoint(0.0, 0.0)).x;
         if (*tool_ == PieceKind::Relay) {
             ScreenDot(screen, at, kRelayRadius * zoom, pxColorRgba(222, 228, 240, 110));
         } else if (IsBox(*tool_)) {
@@ -1237,8 +1291,8 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
         screen.Text("1-9 or the bar: a piece, click to place  ·  click a dot, then a ring: a wire  ·  click a source to switch it  ·  "
                     "R turn  ·  F mirror  ·  +/- inputs  ·  T template  ·  Tab templates page  ·  Ctrl+S save  ·  Ctrl+O load",
                     pxPoint(helpX, view.y - 44.0), small);
-        screen.Text("drag on empty space: box  ·  click a wire, then one of its bends  ·  Del remove  ·  Ctrl+C / Ctrl+V copy, paste  ·  "
-                    "right click a wired ring: unwire",
+        screen.Text("drag on empty space: box  ·  click a wire, then a bend  ·  Del remove  ·  Ctrl+C / Ctrl+V  ·  L label  ·  X explode a "
+                    "chip  ·  right click a wired ring: unwire  ·  zoom into a chip to see inside",
                     pxPoint(helpX, view.y - 28.0), small);
     }
 }
