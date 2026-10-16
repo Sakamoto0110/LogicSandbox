@@ -68,7 +68,7 @@ TEST(TheWiringRules) {
     const pixie::Entity gate = CreatePiece(rig.world, PieceKind::And, pxPoint(0.0, 0.0));
     const pixie::Entity other = CreatePiece(rig.world, PieceKind::Or, pxPoint(0.0, 160.0));
     const auto route = [&](pixie::Entity from, pixie::Entity to, int pin) {
-        return RouteWire(*GeometryOf(from)->output, {}, GeometryOf(to)->inputs[static_cast<std::size_t>(pin)]);
+        return RouteWire(*GeometryOf(from)->Output(), {}, GeometryOf(to)->inputs[static_cast<std::size_t>(pin)]);
     };
 
     // A gate never feeds itself; an input that does not exist is refused.
@@ -84,7 +84,7 @@ TEST(TheWiringRules) {
 
     // From b, straight up through a's wire to the OR above it, crosses.
     const std::vector<pxPoint> across =
-        RouteWire(*GeometryOf(b)->output, std::vector<pxPoint>{pxPoint(-160.0, -160.0)}, GeometryOf(other)->inputs[1]);
+        RouteWire(*GeometryOf(b)->Output(), std::vector<pxPoint>{pxPoint(-160.0, -160.0)}, GeometryOf(other)->inputs[1]);
     CHECK(PolylinesTouch(across, rig.world.Wrap(WireInto(rig.world, gate, 0).Id()).Get<pixie::Path>().points));
     CHECK(CheckWire(rig.world, b, other, 1, across) == WireProblem::Crosses);
 }
@@ -97,7 +97,7 @@ TEST(MovingAPieceRoutesItsWiresAgain) {
     gate.Get<pixie::Transform2D>().position = pxPoint(64.0, 128.0);
     RouteWiresOf(rig.world, gate);
     const auto& points = wire.Get<pixie::Path>().points;
-    CHECK(Near(points.back(), GeometryOf(gate)->inputs[0].end) && Near(points.front(), GeometryOf(a)->output->end));
+    CHECK(Near(points.back(), GeometryOf(gate)->inputs[0].end) && Near(points.front(), GeometryOf(a)->Output()->end));
     // The bend is kept.
     CHECK(PassesThrough(points, pxPoint(-128.0, -96.0)) && Orthogonal(points));
 }

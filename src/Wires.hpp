@@ -25,6 +25,8 @@ struct Wire {
     entt::entity to = entt::null;
     int toPin = 0;
     std::vector<pxPoint> bends;
+    // Which output of `from`, from 0 at the first; most pieces have one.
+    int fromPin = 0;
 };
 
 // A wire's signal while the game runs; not saved. A change of the output (`sent`) travels from the
@@ -68,10 +70,11 @@ std::optional<PieceGeometry> GeometryOf(pixie::Entity piece);
 // the same output may meet; any other wire may not be touched. `ignore` is a wire left out, as one
 // being routed again.
 WireProblem CheckWire(pixie::World& world, pixie::Entity from, pixie::Entity to, int toPin,
-                      std::span<const pxPoint> route, pixie::Entity ignore = {});
+                      std::span<const pxPoint> route, pixie::Entity ignore = {}, int fromPin = 0);
 
 // Makes a wire entity, in the scene, routed through `bends`; its signal starts at the output's value.
-pixie::Entity CreateWire(pixie::World& world, pixie::Entity from, pixie::Entity to, int toPin, std::vector<pxPoint> bends);
+pixie::Entity CreateWire(pixie::World& world, pixie::Entity from, pixie::Entity to, int toPin, std::vector<pxPoint> bends,
+                         int fromPin = 0);
 
 // Routes a wire again from its ends and bends; false when an end is gone or has no such pin.
 bool RouteAgain(pixie::World& world, pixie::Entity wire);

@@ -34,6 +34,7 @@ inline constexpr const char* kGatesJson =
 # The game: bin/<config>/LogicSandbox.exe plays it, and the editor opens it through LogicSandbox-capi.
 # Add each new .cpp file here.
 pixie_game(LogicSandbox SOURCES
+    src/Chips.cpp
     src/GateShapes.cpp
     src/LogicSandboxProject.cpp
     src/Pieces.cpp

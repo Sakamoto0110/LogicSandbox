@@ -1,6 +1,7 @@
 #include "Check.hpp"
 #include "Rig.hpp"
 
+#include "Chips.hpp"
 #include "Saves.hpp"
 
 #include "pixie/runtime/Scene.hpp"
@@ -48,20 +49,20 @@ void Type(Rig& rig, std::initializer_list<pixie::Key> keys) {
 
 } // namespace
 
-// A template's inputs are the input pins not fed from inside it, and its outputs the output pins
-// that feed nothing inside it.
+// A template's inputs are its power sources and In ports, and its outputs its lamps and Out ports:
+// the pins its chip will have.
 TEST(ATemplateCountsItsInputsAndOutputs) {
     Rig rig;
     const pixie::Entity lamp = BuildDemo(rig);
     BoxTheLeftHalf(rig);
-    // The sources feed the gate inside; the gate feeds the lamp, outside.
+    // Two sources and the gate.
     PinCounts counts = CountPins(rig.world, rig.Game().Selection(rig.world));
-    CHECK(counts.inputs == 0 && counts.outputs == 1);
+    CHECK(counts.inputs == 2 && counts.outputs == 0);
 
-    // The gate and the lamp: the gate's two inputs come from outside, and its output feeds the lamp.
+    // The gate and the lamp.
     const std::vector<pixie::Entity> right = {First(rig, PieceKind::And), lamp};
     counts = CountPins(rig.world, right);
-    CHECK(counts.inputs == 2 && counts.outputs == 0);
+    CHECK(counts.inputs == 0 && counts.outputs == 1);
 }
 
 // T, with pieces selected, asks for a name; the keys type it (and choose or remove nothing), Enter
@@ -84,12 +85,12 @@ TEST(TypingANameMakesATemplate) {
 
     rig.Press(pixie::Key::Enter);
     CHECK(!rig.Game().IsNaming());
-    CHECK(rig.Game().Message() == "Template \"half A-1\" saved: 0 inputs, 1 output.");
+    CHECK(rig.Game().Message() == "Template \"half A-1\" saved: 2 inputs, 0 outputs.");
     CHECK(std::filesystem::is_regular_file(Folder() / "half A-1.json"));
 
     const std::vector<TemplateInfo> templates = ListTemplates(Folder());
     CHECK(templates.size() == 1);
-    CHECK(templates.front().name == "half A-1" && templates.front().inputs == 0 && templates.front().outputs == 1);
+    CHECK(templates.front().name == "half A-1" && templates.front().inputs == 2 && templates.front().outputs == 0);
     CHECK(templates.front().pieces == 3 && templates.front().wires == 2);
 }
 
@@ -114,8 +115,8 @@ TEST(ATemplateNeedsPiecesAndAName) {
     CHECK(ListTemplates(Folder()).empty());
 }
 
-// A placed template gets new scene IDs, keeps its wires among its new pieces, sits with its middle
-// at the point, and works.
+// A placed template is a chip at the point, with a pin per port; its content, under new scene IDs,
+// lies inside it, wired among itself, and works.
 TEST(APlacedTemplateIsANewWorkingCircuit) {
     NoTemplates();
     Rig rig;
@@ -130,13 +131,20 @@ TEST(APlacedTemplateIsANewWorkingCircuit) {
     CHECK(ListTemplates(Folder()).size() == 1);
 
     const std::vector<pixie::Entity> placed = PlaceTemplate(rig.world, rig.types, Folder() / "and.json", pxPoint(400.0, 300.0));
-    CHECK(placed.size() == 5 && Pieces(rig) == 7 && rig.WireCount() == 5);
+    CHECK(placed.size() == 1 && Pieces(rig) == 8 && rig.WireCount() == 5);
+    const pixie::Entity chip = placed.front();
+    CHECK(chip.Get<Piece>().kind == PieceKind::Chip && chip.Get<Piece>().inputs == 2 && chip.Get<Piece>().outputs == 0);
+    CHECK(chip.Get<Chip>().name == "and" && chip.Get<pixie::Transform2D>().position == pxPoint(400.0, 304.0));
+
+    const std::vector<pixie::Entity> content = ContentsOf(rig.world, chip);
+    CHECK(content.size() == 5);
     std::set<entt::entity> ids;
-    for (const pixie::Entity e : placed) {
+    for (const pixie::Entity e : content) {
         ids.insert(e.Id());
+        CHECK(e.Get<Inside>().chip == chip.Id() && !Sandbox::PieceAt(rig.world, rig.camera, rig.Screen(e.Get<pixie::Transform2D>().position)).Has<Inside>());
     }
     pixie::Entity gate;
-    for (const pixie::Entity e : placed) {
+    for (const pixie::Entity e : content) {
         if (const auto* piece = e.TryGet<Piece>()) {
             CHECK(!originals.contains(e.Get<pixie::SceneId>().value));
             if (piece->kind == PieceKind::And) {
@@ -147,8 +155,14 @@ TEST(APlacedTemplateIsANewWorkingCircuit) {
             CHECK(ids.contains(wire->from) && ids.contains(wire->to));
         }
     }
-    // The middle of (-256, -64), (-256, 64), and (-64, 0) is (-192, 0); it lands on (400, 304).
-    CHECK(gate && gate.Get<pixie::Transform2D>().position == pxPoint(528.0, 304.0));
+    // Inside the chip, its sources are its inputs: unwired, they read 0, whatever their switch.
+    rig.Run(120);
+    CHECK(gate && !OutputOf(gate));
+    // Two sources outside, on, into its two pins: the gate inside gives 1.
+    const pixie::Entity a = CreatePiece(rig.world, PieceKind::Power, pxPoint(200.0, 240.0));
+    const pixie::Entity b = CreatePiece(rig.world, PieceKind::Power, pxPoint(200.0, 368.0));
+    CreateWire(rig.world, a, chip, 0, {});
+    CreateWire(rig.world, b, chip, 1, {});
     rig.Run(120);
     CHECK(OutputOf(gate));
 }
@@ -178,18 +192,19 @@ TEST(TheTemplatesPagePlacesTemplates) {
     CHECK(rig.Game().CurrentPage() == Page::Templates);
     const std::vector<TemplateInfo>& templates = rig.Game().Templates();
     CHECK(templates.size() == 2 && templates[0].name == "and lamp" && templates[1].name == "beta");
-    CHECK(rig.Game().SlotLabel(0) == "and lamp: 2 inputs, 0 outputs  (1)");
-    CHECK(rig.Game().SlotLabel(1) == "beta: 0 inputs, 1 output  (2)");
+    CHECK(rig.Game().SlotLabel(0) == "and lamp: 0 inputs, 1 output  (1)");
+    CHECK(rig.Game().SlotLabel(1) == "beta: 2 inputs, 0 outputs  (2)");
     CHECK(rig.Game().SlotLabel(2).empty() && rig.Game().SlotLabel(Sandbox::kMenuSlot) == "All templates  (0)");
 
-    // Key 2 chooses "beta"; two clicks place it twice, each selected after placing.
+    // Key 2 chooses "beta"; two clicks place it twice, as chips (each with three pieces inside), each
+    // selected after placing.
     rig.Press(pixie::Key::Num2);
     CHECK(rig.Game().TemplateTool() == 1u && !rig.Game().Tool());
     rig.Click(rig.Screen(pxPoint(400.0, 300.0)));
-    CHECK(Pieces(rig) == 7 && rig.Game().Message() == "Placed \"beta\".");
-    CHECK(rig.Game().Selection(rig.world).size() == 3 && rig.Game().SelectedWires(rig.world).size() == 2);
+    CHECK(Pieces(rig) == 8 && rig.Game().Message() == "Placed \"beta\".");
+    CHECK(rig.Game().Selection(rig.world).size() == 1 && rig.Game().Selection(rig.world).front().Get<Piece>().kind == PieceKind::Chip);
     rig.Click(rig.Screen(pxPoint(400.0, -300.0)));
-    CHECK(Pieces(rig) == 10 && rig.Game().TemplateTool() == 1u);
+    CHECK(Pieces(rig) == 12 && rig.Game().TemplateTool() == 1u);
     rig.Press(pixie::Key::Escape);
     CHECK(!rig.Game().TemplateTool());
 
@@ -203,7 +218,7 @@ TEST(TheTemplatesPagePlacesTemplates) {
     const pxRect row = Sandbox::MenuRowRect(1);
     rig.Click(pxPoint(row.x + 20.0, row.y + row.height * 0.5));
     CHECK(!rig.Game().IsMenuOpen() && rig.Game().TemplateTool() == 1u);
-    CHECK(Pieces(rig) == 10);
+    CHECK(Pieces(rig) == 12);
 
     // Tab goes back: key 3 is the AND gate again, and the template is put down.
     rig.Press(pixie::Key::Tab);

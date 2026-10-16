@@ -1,5 +1,6 @@
 #include "LogicSandboxProject.hpp"
 
+#include "Chips.hpp"
 #include "Pieces.hpp"
 #include "Saves.hpp"
 #include "Signals.hpp"
@@ -21,11 +22,13 @@ LogicSandboxProject::LogicSandboxProject() {
 void LogicSandboxProject::Describe(pixie::ComponentTypes& types) const {
     DescribePiece(types);
     DescribeWire(types);
+    DescribeChips(types);
 }
 
 void LogicSandboxProject::PrepareCircuit(pixie::World& world) {
     world.Each<Piece>([](pixie::Entity piece, Piece&) { UpdateLook(piece, false); });
     RouteAllWires(world, true);
+    PlaceContents(world, nullptr);
     // Signals start from nothing: every wire dark until a change runs down it.
     world.Each<const Wire, pixie::Path>([](pixie::Entity, const Wire&, pixie::Path& path) {
         path.color = kLow;
@@ -113,6 +116,7 @@ void LogicSandboxProject::Run(pixie::World& world, const Command& command) {
         }
         const double step = kPasteStep * pastes_;
         const std::vector<pixie::Entity> pasted = PasteCopy(world, types_, sandbox_.Clipboard(), command.at, pxVec2(step, step));
+        PlaceContents(world, nullptr);
         sandbox_.SelectOnly(pasted);
         sandbox_.Say(world, pasted.empty() ? "Could not paste the copy." : "Pasted.");
         break;
@@ -122,8 +126,10 @@ void LogicSandboxProject::Run(pixie::World& world, const Command& command) {
 
 void LogicSandboxProject::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, const pixie::Camera2D& camera) {
     // A piece moved by a tool (the editor, in edit mode) takes its wires along. Wires whose ends a
-    // tool removed are kept, so its undo brings the piece back wired.
+    // tool removed are kept, so its undo brings the piece back wired. Chips carry their content, shown
+    // when they are open on screen.
     RouteAllWires(world, false);
+    PlaceContents(world, &camera);
     sandbox_.DrawOverlay(world, shapes, camera);
 }
 

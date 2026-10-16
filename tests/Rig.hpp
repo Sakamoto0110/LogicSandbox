@@ -110,7 +110,7 @@ struct Rig {
         return selection.empty() ? pixie::Entity{} : selection.front();
     }
 
-    pxPoint OutputEnd(pixie::Entity piece) const { return Screen(GeometryOf(piece)->output->end); }
+    pxPoint OutputEnd(pixie::Entity piece) const { return Screen(GeometryOf(piece)->Output()->end); }
     pxPoint InputEnd(pixie::Entity piece, int index) const {
         return Screen(GeometryOf(piece)->inputs[static_cast<std::size_t>(index)].end);
     }

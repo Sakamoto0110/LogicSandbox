@@ -18,7 +18,8 @@ class ComponentTypes;
 struct Transform2D;
 }
 
-// What a piece is. The gates come first, in the order of their truth tables below.
+// What a piece is. The gates come first, in the order of their truth tables below; kinds are only
+// ever added at the end, since scenes save them by name and the editor lists them in this order.
 enum class PieceKind {
     And,
     Or,
@@ -31,28 +32,52 @@ enum class PieceKind {
     Power,
     Lamp,
     Relay,
+    // A port: one input and one output, labelled. Its output is its input when it is wired, else its
+    // switch; inside a chip it is one of the chip's inputs.
+    In,
+    // A port: its output follows its input, and it lights when high; inside a chip it is one of the
+    // chip's outputs.
+    Out,
+    // One output that flips every `period` seconds while it runs.
+    Clock,
+    // A placed template: a box whose pins are the ports of the circuit inside it (see Chips.hpp).
+    Chip,
 };
 
-inline constexpr int kPieceKindCount = 11;
+inline constexpr int kPieceKindCount = 15;
 
-// A piece of a circuit, on an entity with a Transform2D and a Sprite (a Shape for a relay). Saved
-// with the scene.
+// A piece of a circuit, on an entity with a Transform2D, and a Sprite (a Shape for a relay) when the
+// engine draws it; ports, clocks, and chips are drawn by the game. Saved with the scene.
 struct Piece {
     PieceKind kind = PieceKind::And;
-    // How many input pins a gate has, 1 to 4; NOT, BUF, the lamp, and the relay have one, the power
-    // source none.
+    // How many input pins a gate has, 1 to 4; NOT, BUF, the lamp, the relay, and the ports have one,
+    // the power source and the clock none, a chip one per input port inside it.
     int inputs = 2;
-    // A power source's switch.
+    // A power source's or an In port's switch; whether a clock runs.
     bool on = true;
+    // A name shown beside it; a chip's pins take their ports' labels.
+    std::string label;
+    // A clock's half period: how long its output stays at 0 or at 1, in seconds.
+    double period = 0.5;
+    // A chip's outputs, one per output port inside it.
+    int outputs = 1;
 };
 
-// What a piece does while the game runs; not saved. The output of a gate, a source, or a relay, and
-// whether a lamp is lit.
+// What a piece does while the game runs; not saved. Its outputs (a lamp's one value is whether it is
+// lit), and a clock's level and time since it last flipped.
 struct PieceState {
-    bool output = false;
+    std::vector<bool> outputs;
     // An input changed in an earlier step: the piece evaluates in the next.
     bool dirty = true;
+    bool level = false;
+    double elapsed = 0.0;
 };
+
+// Whether a piece is one of a chip's inputs (a power source or an In port) or outputs (a lamp or an
+// Out port) when it lies inside one; and whether the game draws it as a box (ports, clocks, chips).
+bool IsInputPort(PieceKind kind);
+bool IsOutputPort(PieceKind kind);
+bool IsBox(PieceKind kind);
 
 // The names the editor shows for PieceKind, in its order.
 std::vector<std::string> PieceKindNames();
@@ -61,11 +86,15 @@ std::string_view DisplayName(PieceKind kind);
 bool IsGate(PieceKind kind);
 
 // The inputs a piece of `kind` has when it asks for `requested`: 1 to 4 for the gates with several,
-// 1 for NOT, BUF, the lamp, and the relay, 0 for a power source.
+// 1 for NOT, BUF, the lamp, the relay, and the ports, 0 for a power source and a clock, as many as
+// asked for a chip.
 int InputCount(PieceKind kind, int requested);
+// How many output pins a piece has: none for a lamp, a chip's `outputs`, else one.
+int OutputCount(const Piece& piece);
 
-// A gate's output for its inputs; a lamp and a relay give their one input, a power source its
-// switch. Missing inputs read 0.
+// A gate's output for its inputs; a lamp, a relay, and an Out port give their one input, a power
+// source its switch. Missing inputs read 0. Ports that read their switch, clocks, and chips are
+// evaluated by the signals' step.
 bool Evaluate(const Piece& piece, const std::vector<bool>& inputs);
 
 // The sprite's name in gates.json ("and", "power-on", "lamp-off"); empty for a relay, which is a
@@ -86,14 +115,19 @@ struct Pin {
 // Where a piece's pins and body are in the World.
 struct PieceGeometry {
     std::vector<Pin> inputs;
-    std::optional<Pin> output;
+    std::vector<Pin> outputs;
+    // Output pin `index`, if the piece has it.
+    std::optional<Pin> Output(std::size_t index = 0) const {
+        return index < outputs.size() ? std::optional<Pin>(outputs[index]) : std::nullopt;
+    }
     // The body's corners, clockwise from its top-left before turning.
     std::array<pxPoint, 4> body{};
     pxPoint center;
 };
 
 // The geometry of a piece of `piece`'s kind and inputs at `transform`: the anchors of gates.json for
-// sprites, turned and mirrored through SpritePoint; a relay's from its circle.
+// sprites, turned and mirrored through SpritePoint; a relay's from its circle; a box's from its
+// rectangle (BoxHalfSize), inputs on its left and outputs on its right, kPinPitch apart.
 PieceGeometry GeometryOf(const Piece& piece, const pixie::Transform2D& transform);
 
 // Whether `point` lies on the piece's body.
@@ -106,6 +140,11 @@ void UpdateLook(pixie::Entity piece, bool lit);
 
 // Describes Piece for tools and scenes.
 void DescribePiece(pixie::ComponentTypes& types);
+
+// Half the size of a box (a port, a clock, or a chip) before its transform's scale, in world units.
+pxVec2 BoxHalfSize(const Piece& piece);
+inline constexpr double kPinPitch = 24.0;
+inline constexpr double kChipHalfWidth = 60.0;
 
 // How large a piece is drawn: the 256-pixel sprites scaled to kPieceSize world units.
 inline constexpr double kSpritePixels = 256.0;

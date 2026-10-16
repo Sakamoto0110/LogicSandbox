@@ -1,5 +1,6 @@
 #include "Sandbox.hpp"
 
+#include "Chips.hpp"
 #include "Signals.hpp"
 #include "Wires.hpp"
 
@@ -16,8 +17,8 @@
 namespace {
 
 constexpr std::string_view kFont = "assets/inter-regular.ttf";
-constexpr double kSlot = 48.0;
-constexpr double kSlotGap = 6.0;
+constexpr double kSlot = 40.0;
+constexpr double kSlotGap = 5.0;
 constexpr double kHotbarMargin = 12.0;
 constexpr double kDragPixels = 4.0;
 constexpr double kMessageSeconds = 4.0;
@@ -75,7 +76,7 @@ bool SamePin(const std::optional<PinRef>& a, const PinRef& b) {
 }
 
 std::optional<int> SlotAt(pxPoint cursor) {
-    for (int i = 0; i < kPieceKindCount; ++i) {
+    for (int i = 0; i < Sandbox::kHotbarCount; ++i) {
         const pxRect r = Sandbox::SlotRect(i);
         if (cursor.x >= r.x && cursor.x <= r.x + r.width && cursor.y >= r.y && cursor.y <= r.y + r.height) {
             return i;
@@ -85,12 +86,12 @@ std::optional<int> SlotAt(pxPoint cursor) {
 }
 
 bool OverHotbar(pxPoint cursor) {
-    const pxRect last = Sandbox::SlotRect(kPieceKindCount - 1);
+    const pxRect last = Sandbox::SlotRect(Sandbox::kHotbarCount - 1);
     return cursor.x <= last.x + last.width + kHotbarMargin && cursor.y <= last.y + last.height + kHotbarMargin;
 }
 
-constexpr std::array<Action, kActionCount> kActions = {Action::Delete, Action::Copy, Action::Paste, Action::Template, Action::Save,
-                                                       Action::Load};
+constexpr std::array<Action, kActionCount> kActions = {Action::Delete, Action::Copy, Action::Paste, Action::Template,
+                                                       Action::Explode, Action::Save, Action::Load};
 
 std::string_view ActionName(Action action) {
     switch (action) {
@@ -98,6 +99,7 @@ std::string_view ActionName(Action action) {
     case Action::Copy: return "Copy";
     case Action::Paste: return "Paste";
     case Action::Template: return "Template";
+    case Action::Explode: return "Explode";
     case Action::Save: return "Save";
     case Action::Load: return "Load";
     case Action::Place: return "";
@@ -112,6 +114,7 @@ std::string_view ActionHint(Action action) {
     case Action::Copy: return "Ctrl + C: the selected pieces and the wires between them";
     case Action::Paste: return "Ctrl + V pastes at the cursor; the button, beside the copy";
     case Action::Template: return "T: the selected pieces as a template, under a name you type";
+    case Action::Explode: return "X: the selected chips taken apart into loose pieces";
     case Action::Save: return "Ctrl + S: the whole circuit, replacing the last save";
     case Action::Load: return "Ctrl + O: the saved circuit, in place of this one";
     case Action::Place: return "";
@@ -181,15 +184,24 @@ const std::string& Sandbox::TypedName() const {
 void Sandbox::TypeName(pixie::World& world, const pixie::Input& input) {
     if (input.WasPressed(pixie::Key::Escape)) {
         naming_.reset();
-        Say(world, "No template made.");
+        Say(world, labelling_ ? "The label stays as it was." : "No template made.");
+        labelling_ = {};
         return;
     }
     if (input.WasPressed(pixie::Key::Enter) || input.WasPressed(pixie::Key::KeypadEnter)) {
+        if (labelling_) {
+            if (labelling_.IsAlive()) {
+                labelling_.Get<Piece>().label = *naming_;
+            }
+            naming_.reset();
+            labelling_ = {};
+            return;
+        }
         if (naming_->empty()) {
             Say(world, "Type the template's name first.");
             return;
         }
-        command_ = Command{Action::Template, std::nullopt, *naming_};
+        command_ = Command{Action::Template, std::nullopt, *naming_, {}};
         naming_.reset();
         return;
     }
@@ -298,7 +310,7 @@ void Sandbox::DropTool() {
 
 void Sandbox::PickSlot(int slot) {
     if (page_ == Page::Pieces) {
-        if (slot >= 0 && slot < kPieceKindCount) {
+        if (slot >= 0 && slot < kHotbarCount) {
             ChooseTool(kHotbar[static_cast<std::size_t>(slot)]);
         }
     } else if (slot == kMenuSlot) {
@@ -323,7 +335,7 @@ bool Sandbox::TakeTemplatesWanted() {
 
 std::string Sandbox::SlotLabel(int slot) const {
     if (page_ == Page::Pieces) {
-        if (slot < 0 || slot >= kPieceKindCount) {
+        if (slot < 0 || slot >= kHotbarCount) {
             return {};
         }
         return std::string(DisplayName(kHotbar[static_cast<std::size_t>(slot)])) + (slot < 9 ? std::format("  ({})", slot + 1) : "");
@@ -357,8 +369,11 @@ std::optional<PinRef> Sandbox::PinAt(pixie::World& world, const pixie::Camera2D&
                     best = PinRef{entity, output, index};
                 }
             };
-            if (geometry.output) {
-                consider(*geometry.output, true, 0);
+            if (entity.Has<Inside>()) {
+                return;
+            }
+            for (std::size_t i = 0; i < geometry.outputs.size(); ++i) {
+                consider(geometry.outputs[i], true, static_cast<int>(i));
             }
             for (std::size_t i = 0; i < geometry.inputs.size(); ++i) {
                 consider(geometry.inputs[i], false, static_cast<int>(i));
@@ -372,7 +387,7 @@ pixie::Entity Sandbox::PieceAt(pixie::World& world, const pixie::Camera2D& camer
     pixie::Entity found;
     world.Each<const Piece, const pixie::Transform2D>(
         [&](pixie::Entity entity, const Piece& piece, const pixie::Transform2D& transform) {
-            if (BodyContains(piece, transform, at)) {
+            if (!entity.Has<Inside>() && BodyContains(piece, transform, at)) {
                 found = entity;
             }
         });
@@ -383,6 +398,9 @@ pixie::Entity Sandbox::WireAt(pixie::World& world, const pixie::Camera2D& camera
     pixie::Entity found;
     double nearest = kWireReach;
     world.Each<const Wire, const pixie::Path>([&](pixie::Entity entity, const Wire&, const pixie::Path& path) {
+        if (entity.Has<Inside>()) {
+            return;
+        }
         for (std::size_t i = 0; i + 1 < path.points.size(); ++i) {
             const double d = DistanceToSegment(cursor, camera.WorldToScreen(path.points[i]), camera.WorldToScreen(path.points[i + 1]));
             if (d <= nearest) {
@@ -443,11 +461,12 @@ bool Sandbox::Accepts(pixie::World& world, const PinRef& input) {
     }
     const auto from = GeometryOf(wiringFrom_);
     const auto to = GeometryOf(input.piece);
-    if (!from || !from->output || !to || static_cast<std::size_t>(input.index) >= to->inputs.size()) {
+    const auto start = from ? from->Output(static_cast<std::size_t>(wiringPin_)) : std::nullopt;
+    if (!start || !to || static_cast<std::size_t>(input.index) >= to->inputs.size()) {
         return false;
     }
-    const std::vector<pxPoint> route = RouteWire(*from->output, bends_, to->inputs[static_cast<std::size_t>(input.index)]);
-    return CheckWire(world, wiringFrom_, input.piece, input.index, route) == WireProblem::None;
+    const std::vector<pxPoint> route = RouteWire(*start, bends_, to->inputs[static_cast<std::size_t>(input.index)]);
+    return CheckWire(world, wiringFrom_, input.piece, input.index, route, {}, wiringPin_) == WireProblem::None;
 }
 
 std::optional<PinRef> Sandbox::SnapTarget(pixie::World& world, const pixie::Camera2D& camera, pxPoint cursor) {
@@ -455,6 +474,9 @@ std::optional<PinRef> Sandbox::SnapTarget(pixie::World& world, const pixie::Came
     double nearest = kSnapReach;
     world.Each<const Piece, const pixie::Transform2D>(
         [&](pixie::Entity entity, const Piece& piece, const pixie::Transform2D& transform) {
+            if (entity.Has<Inside>()) {
+                return;
+            }
             const PieceGeometry geometry = GeometryOf(piece, transform);
             for (std::size_t i = 0; i < geometry.inputs.size(); ++i) {
                 const double d = Distance(camera.WorldToScreen(geometry.inputs[i].end), cursor);
@@ -472,15 +494,16 @@ std::optional<PinRef> Sandbox::SnapTarget(pixie::World& world, const pixie::Came
 
 std::vector<pxPoint> Sandbox::Preview(pixie::World&, const pixie::Camera2D& camera, const std::optional<PinRef>& target) const {
     const auto from = GeometryOf(wiringFrom_);
-    if (!from || !from->output) {
+    const auto start = from ? from->Output(static_cast<std::size_t>(wiringPin_)) : std::nullopt;
+    if (!start) {
         return {};
     }
     if (target) {
         if (const auto to = GeometryOf(target->piece); to && static_cast<std::size_t>(target->index) < to->inputs.size()) {
-            return RouteWire(*from->output, bends_, to->inputs[static_cast<std::size_t>(target->index)]);
+            return RouteWire(*start, bends_, to->inputs[static_cast<std::size_t>(target->index)]);
         }
     }
-    return RouteToPoint(*from->output, bends_, camera.ScreenToWorld(cursor_));
+    return RouteToPoint(*start, bends_, camera.ScreenToWorld(cursor_));
 }
 
 void Sandbox::Update(pixie::World& world, const pixie::Camera2D& camera, const pixie::Input& input) {
@@ -524,6 +547,11 @@ bool Sandbox::Enabled(pixie::World& world, Action action) const {
     case Action::Delete: return SelectedBend() || !Selection(world).empty() || !SelectedWires(world).empty();
     case Action::Copy:
     case Action::Template: return !Selection(world).empty();
+    case Action::Explode:
+        return std::any_of(selection_.begin(), selection_.end(), [&](entt::entity id) {
+            const auto* piece = world.Registry().valid(id) ? world.Registry().try_get<Piece>(id) : nullptr;
+            return piece != nullptr && piece->kind == PieceKind::Chip;
+        });
     case Action::Paste: return !clipboard_.empty();
     case Action::Save:
     case Action::Load: return true;
@@ -544,8 +572,17 @@ void Sandbox::Act(pixie::World& world, Action action, std::optional<pxPoint> at)
     if (action == Action::Template) {
         if (Enabled(world, action)) {
             naming_ = std::string();
+            labelling_ = {};
         } else {
             Say(world, "Select pieces to make a template first.");
+        }
+        return;
+    }
+    if (action == Action::Explode) {
+        if (Enabled(world, action)) {
+            ExplodeSelection(world);
+        } else {
+            Say(world, "Select a chip to explode first.");
         }
         return;
     }
@@ -567,6 +604,27 @@ void Sandbox::DeleteSelection(pixie::World& world) {
     bend_.reset();
 }
 
+bool Sandbox::Shown(pixie::Entity entity) {
+    const auto* inside = entity.TryGet<Inside>();
+    return inside == nullptr || inside->shown;
+}
+
+void Sandbox::ExplodeSelection(pixie::World& world) {
+    std::vector<pixie::Entity> loose;
+    int chips = 0;
+    for (const pixie::Entity piece : Selection(world)) {
+        if (piece.Get<Piece>().kind != PieceKind::Chip) {
+            continue;
+        }
+        ++chips;
+        for (const pixie::Entity out : ExplodeChip(world, piece)) {
+            loose.push_back(out);
+        }
+    }
+    SelectOnly(loose);
+    Say(world, std::format("Exploded {} {} into {} pieces.", chips, chips == 1 ? "chip" : "chips", loose.size()));
+}
+
 void Sandbox::FinishBox(pixie::World& world, const pixie::Camera2D& camera, pxPoint cursor) {
     const pxPoint a = camera.ScreenToWorld(boxStart_);
     const pxPoint b = camera.ScreenToWorld(cursor);
@@ -578,7 +636,7 @@ void Sandbox::FinishBox(pixie::World& world, const pixie::Camera2D& camera, pxPo
     const auto selected = [&](entt::entity id) { return std::find(selection_.begin(), selection_.end(), id) != selection_.end(); };
     world.Each<const Piece, const pixie::Transform2D>([&](pixie::Entity entity, const Piece&, const pixie::Transform2D& transform) {
         const pxPoint c = transform.position;
-        if (c.x >= left && c.x <= right && c.y >= top && c.y <= bottom && !selected(entity.Id())) {
+        if (!entity.Has<Inside>() && c.x >= left && c.x <= right && c.y >= top && c.y <= bottom && !selected(entity.Id())) {
             selection_.push_back(entity.Id());
         }
     });
@@ -654,6 +712,17 @@ void Sandbox::Keys(pixie::World& world, const pixie::Camera2D& camera, const pix
     if (!control && input.WasPressed(pixie::Key::T)) {
         Act(world, Action::Template, std::nullopt);
     }
+    if (!control && input.WasPressed(pixie::Key::X)) {
+        Act(world, Action::Explode, std::nullopt);
+    }
+    if (!control && input.WasPressed(pixie::Key::L)) {
+        if (selected.size() == 1) {
+            labelling_ = selected.front();
+            naming_ = labelling_.Get<Piece>().label;
+        } else {
+            Say(world, "Select one piece to label it.");
+        }
+    }
     if (control && input.WasPressed(pixie::Key::C)) {
         Act(world, Action::Copy, std::nullopt);
     } else if (control && input.WasPressed(pixie::Key::V)) {
@@ -664,6 +733,14 @@ void Sandbox::Keys(pixie::World& world, const pixie::Camera2D& camera, const pix
     if (more || fewer) {
         for (pixie::Entity piece : selected) {
             Piece& p = piece.Get<Piece>();
+            if (p.kind == PieceKind::Clock) {
+                p.period = std::clamp(more ? p.period * 0.5 : p.period * 2.0, 1.0 / 16.0, 8.0);
+                Say(world, std::format("Clock: {} s at 0, {} s at 1.", p.period, p.period));
+                continue;
+            }
+            if (!IsGate(p.kind)) {
+                continue;
+            }
             const int before = InputCount(p.kind, p.inputs);
             p.inputs = InputCount(p.kind, before + (more ? 1 : -1));
             if (p.inputs < before) {
@@ -728,6 +805,7 @@ void Sandbox::Press(pixie::World& world, const pixie::Camera2D& camera, const pi
     if (pin) {
         if (pin->output) {
             wiringFrom_ = pin->piece;
+            wiringPin_ = pin->index;
             bends_.clear();
             DropTool();
         } else {
@@ -773,7 +851,8 @@ void Sandbox::Press(pixie::World& world, const pixie::Camera2D& camera, const pi
 void Sandbox::Finish(pixie::World& world, const PinRef& target) {
     const auto from = GeometryOf(wiringFrom_);
     const auto to = GeometryOf(target.piece);
-    if (!from || !from->output || !to) {
+    const auto start = from ? from->Output(static_cast<std::size_t>(wiringPin_)) : std::nullopt;
+    if (!start || !to) {
         CancelWiring();
         return;
     }
@@ -781,13 +860,13 @@ void Sandbox::Finish(pixie::World& world, const PinRef& target) {
         Say(world, std::string(Explain(WireProblem::NoSuchInput)));
         return;
     }
-    const std::vector<pxPoint> route = RouteWire(*from->output, bends_, to->inputs[static_cast<std::size_t>(target.index)]);
-    const WireProblem problem = CheckWire(world, wiringFrom_, target.piece, target.index, route);
+    const std::vector<pxPoint> route = RouteWire(*start, bends_, to->inputs[static_cast<std::size_t>(target.index)]);
+    const WireProblem problem = CheckWire(world, wiringFrom_, target.piece, target.index, route, {}, wiringPin_);
     if (problem != WireProblem::None) {
         Say(world, std::string(Explain(problem)));
         return;
     }
-    CreateWire(world, wiringFrom_, target.piece, target.index, bends_);
+    CreateWire(world, wiringFrom_, target.piece, target.index, bends_, wiringPin_);
     CancelWiring();
 }
 
@@ -816,13 +895,19 @@ void Sandbox::Release(pixie::World& world, const pixie::Camera2D& camera, pxPoin
     }
     boxing_ = false;
     boxBase_.clear();
-    if (pressed_.IsAlive() && !dragging_ && pressed_.Get<Piece>().kind == PieceKind::Power &&
-        PieceAt(world, camera, cursor).Id() == pressed_.Id()) {
+    const auto switches = [&](const Piece& piece) {
+        return piece.kind == PieceKind::Power || piece.kind == PieceKind::Clock ||
+               (piece.kind == PieceKind::In && !WireInto(world, pressed_, 0));
+    };
+    if (pressed_.IsAlive() && !dragging_ && switches(pressed_.Get<Piece>()) && PieceAt(world, camera, cursor).Id() == pressed_.Id()) {
         Piece& source = pressed_.Get<Piece>();
         source.on = !source.on;
         UpdateLook(pressed_, false);
         if (auto* state = pressed_.TryGet<PieceState>()) {
             state->dirty = true;
+        }
+        if (source.kind == PieceKind::Clock) {
+            Say(world, source.on ? "The clock runs." : "The clock stops.");
         }
     }
     pressed_ = {};
@@ -834,25 +919,71 @@ void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, con
     const double pixel = 1.0 / camera.Zoom();
     const std::optional<PinRef> hovered = IsWiring() ? SnapTarget(world, camera, cursor_) : PinAt(world, camera, cursor_);
 
-    // Every piece's pins: a stub ending in a dot (the output) or a ring (an input).
+    // The boxes the game draws (ports, clocks, chips), under the pins: a closed chip hides its content,
+    // an open one shows it through.
     world.Each<const Piece, const pixie::Transform2D>(
         [&](pixie::Entity entity, const Piece& piece, const pixie::Transform2D& transform) {
+            if (!IsBox(piece.kind) || !Shown(entity)) {
+                return;
+            }
+            const pxVec2 half = BoxHalfSize(piece);
+            const double size = std::abs(transform.scale.x);
+            pixie::ShapeInstance body;
+            body.position = pxPointf(static_cast<float>(transform.position.x), static_cast<float>(transform.position.y));
+            body.rotation = static_cast<float>(transform.rotation);
+            body.scale = {static_cast<float>(half.x * size), static_cast<float>(half.y * size)};
+            const bool high = OutputOf(entity);
+            switch (piece.kind) {
+            case PieceKind::Chip: {
+                const bool open = 2.0 * half.y * size * camera.Zoom() >= kChipOpenPixels;
+                body.color = open ? pxColorRgba(26, 31, 46, 70) : pxColorRgba(26, 31, 46, 255);
+                break;
+            }
+            case PieceKind::Clock:
+                body.color = pxColorRgba(40, 48, 66);
+                break;
+            default:
+                body.color = high ? pxColorRgba(150, 120, 40) : pxColorRgba(40, 48, 66);
+                break;
+            }
+            shapes.Submit(pixie::ShapeKind::Quad, body);
             const PieceGeometry geometry = GeometryOf(piece, transform);
-            if (geometry.output) {
-                const Pin& pin = *geometry.output;
-                const bool hot = SamePin(hovered, PinRef{entity, true, 0});
-                const pxColorRgba color = OutputOf(entity) ? kHigh : kBody;
-                Line(shapes, pin.base, pin.end, 2.0, color);
-                Disc(shapes, pixie::ShapeKind::Circle, pin.end, hot ? 6.0 : 3.5, hot ? pxColorRgba(255, 255, 255) : color);
+            for (std::size_t i = 0; i < geometry.body.size(); ++i) {
+                Line(shapes, geometry.body[i], geometry.body[(i + 1) % geometry.body.size()], 1.5 * std::max(size, pixel), kBody);
+            }
+            if (piece.kind == PieceKind::Clock) {
+                Disc(shapes, pixie::ShapeKind::Circle, transform.position, 8.0 * size, high ? kHigh : kLow);
+            }
+        });
+
+    // Every shown piece's pins: a stub ending in a dot (an output) or a ring (an input). Those at the
+    // top react to the cursor; those inside an open chip are drawn at its scale.
+    world.Each<const Piece, const pixie::Transform2D>(
+        [&](pixie::Entity entity, const Piece& piece, const pixie::Transform2D& transform) {
+            if (!Shown(entity)) {
+                return;
+            }
+            const bool inner = entity.Has<Inside>();
+            const double size = inner ? std::abs(transform.scale.x) * (IsBox(piece.kind) || piece.kind == PieceKind::Relay
+                                                                             ? 1.0
+                                                                             : kSpritePixels / kPieceSize)
+                                      : 1.0;
+            const PieceGeometry geometry = GeometryOf(piece, transform);
+            for (std::size_t i = 0; i < geometry.outputs.size(); ++i) {
+                const Pin& pin = geometry.outputs[i];
+                const bool hot = !inner && SamePin(hovered, PinRef{entity, true, static_cast<int>(i)});
+                const pxColorRgba color = OutputOf(entity, i) ? kHigh : kBody;
+                Line(shapes, pin.base, pin.end, 2.0 * size, color);
+                Disc(shapes, pixie::ShapeKind::Circle, pin.end, (hot ? 6.0 : 3.5) * size, hot ? pxColorRgba(255, 255, 255) : color);
             }
             const std::vector<bool> inputs = InputsOf(world, entity);
             for (std::size_t i = 0; i < geometry.inputs.size(); ++i) {
                 const Pin& pin = geometry.inputs[i];
                 const PinRef ref{entity, false, static_cast<int>(i)};
-                const bool hot = SamePin(hovered, ref);
+                const bool hot = !inner && SamePin(hovered, ref);
                 pxColorRgba color = i < inputs.size() && inputs[i] ? kHigh : kBody;
                 double radius = 4.0;
-                if (IsWiring()) {
+                if (IsWiring() && !inner) {
                     const bool valid = Accepts(world, ref);
                     color = valid ? kHigh : kDim;
                     radius = valid ? 5.0 : 3.5;
@@ -861,8 +992,8 @@ void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, con
                     color = pxColorRgba(255, 255, 255);
                     radius = 6.5;
                 }
-                Line(shapes, pin.base, pin.end, 2.0, color);
-                Disc(shapes, pixie::ShapeKind::Ring, pin.end, radius, color);
+                Line(shapes, pin.base, pin.end, 2.0 * size, color);
+                Disc(shapes, pixie::ShapeKind::Ring, pin.end, radius * size, color);
             }
         });
 
@@ -911,8 +1042,9 @@ void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, con
         const std::vector<pxPoint> route = Preview(world, camera, hovered);
         const bool crosses = !hovered && [&] {
             bool touched = false;
-            world.Each<const Wire, const pixie::Path>([&](pixie::Entity, const Wire& wire, const pixie::Path& path) {
-                touched = touched || (wire.from != wiringFrom_.Id() && PolylinesTouch(route, path.points));
+            world.Each<const Wire, const pixie::Path>([&](pixie::Entity other, const Wire& wire, const pixie::Path& path) {
+                touched = touched || (!other.Has<Inside>() &&
+                                      (wire.from != wiringFrom_.Id() || wire.fromPin != wiringPin_) && PolylinesTouch(route, path.points));
             });
             return touched;
         }();
@@ -932,21 +1064,28 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
     const std::optional<int> hoveredSlot = SlotAt(cursor_);
 
     // The hotbar, on the left: the pieces, or the templates (Tab), with the page's name under it.
-    const pxRect last = SlotRect(kPieceKindCount - 1);
+    const pxRect last = SlotRect(kHotbarCount - 1);
     screen.Rect(pxPoint(kHotbarMargin - 6.0, kHotbarMargin - 6.0), pxVec2(kSlot + 12.0, last.y + last.height - kHotbarMargin + 34.0),
                 kPanel);
     const pxColorRgba slotColor(30, 36, 52);
     const pxColorRgba hotColor(60, 70, 96);
     const pxColorRgba chosenColor(255, 210, 74, 90);
     if (page_ == Page::Pieces) {
-        for (int i = 0; i < kPieceKindCount; ++i) {
+        for (int i = 0; i < kHotbarCount; ++i) {
             const PieceKind kind = kHotbar[static_cast<std::size_t>(i)];
             const pxRect r = SlotRect(i);
             screen.Rect(pxPoint(r.x, r.y), pxVec2(r.width, r.height), tool_ == kind ? chosenColor : (hoveredSlot == i ? hotColor : slotColor));
             if (kind == PieceKind::Relay) {
                 ScreenDot(screen, pxPoint(r.x + r.width * 0.5, r.y + r.height * 0.5), 7.0, kBody);
+            } else if (IsBox(kind)) {
+                // Ports and the clock: a small box with its name.
+                const std::string_view tag = kind == PieceKind::In ? "IN" : (kind == PieceKind::Out ? "OUT" : "CLK");
+                screen.Rect(pxPoint(r.x + 6.0, r.y + 12.0), pxVec2(r.width - 12.0, r.height - 20.0), pxColorRgba(60, 70, 96));
+                const pixie::TextStyle tagStyle{kFont, 10.0, kBody};
+                const pxVec2 size = screen.MeasureText(tag, tagStyle);
+                screen.Text(tag, pxPoint(r.x + (r.width - size.x) * 0.5, r.y + 12.0 + (r.height - 20.0 - size.y) * 0.5), tagStyle);
             } else {
-                screen.Sprite(IconImage(kind, 32), pxPoint(r.x + 8.0, r.y + 8.0), pxVec2(32.0, 32.0),
+                screen.Sprite(IconImage(kind, 32), pxPoint(r.x + 4.0, r.y + 4.0), pxVec2(32.0, 32.0),
                               IsGate(kind) ? kBody : pxColorRgba(255, 255, 255));
             }
             if (i < 9) {
@@ -1053,6 +1192,11 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
         const double zoom = screen.WorldToScreen(pxPoint(1.0, 0.0)).x - screen.WorldToScreen(pxPoint(0.0, 0.0)).x;
         if (*tool_ == PieceKind::Relay) {
             ScreenDot(screen, at, kRelayRadius * zoom, pxColorRgba(222, 228, 240, 110));
+        } else if (IsBox(*tool_)) {
+            Piece ghost;
+            ghost.kind = *tool_;
+            const pxVec2 half = BoxHalfSize(ghost) * zoom;
+            screen.Rect(pxPoint(at.x - half.x, at.y - half.y), pxVec2(half.x * 2.0, half.y * 2.0), pxColorRgba(222, 228, 240, 70));
         } else {
             Piece ghost;
             ghost.kind = *tool_;
@@ -1068,7 +1212,7 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
     // The template's name being typed, in the middle of the view.
     if (naming_) {
         const pixie::TextStyle style{kFont, 16.0, pxColorRgba(236, 238, 245)};
-        const std::string line = "Template name: " + *naming_ + "_";
+        const std::string line = (labelling_ ? "Label: " : "Template name: ") + *naming_ + "_";
         const std::string_view hint = "letters, digits, spaces, -  ·  Enter saves  ·  Esc cancels";
         const pxVec2 size = screen.MeasureText(line, style);
         const pxVec2 hintSize = screen.MeasureText(hint, small);

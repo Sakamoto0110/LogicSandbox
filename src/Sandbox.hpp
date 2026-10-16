@@ -36,9 +36,9 @@ struct BendRef {
 };
 
 // What the toolbar's buttons do, left to right, and then placing a template, which no button does.
-enum class Action { Delete, Copy, Paste, Template, Save, Load, Place };
+enum class Action { Delete, Copy, Paste, Template, Explode, Save, Load, Place };
 // The toolbar's buttons: every action before Place.
-inline constexpr int kActionCount = 6;
+inline constexpr int kActionCount = 7;
 
 // What the player asks of the project, which owns the component types that saving, loading, copying,
 // pasting, and making and placing templates need. `at` is where Ctrl + V pastes or a template goes, in
@@ -63,9 +63,11 @@ class Sandbox {
 public:
     // The hotbar's pieces, top to bottom; keys 1 to 9 choose the first nine. On the Templates page, the
     // first nine slots hold the first nine templates by name, and the tenth (key 0) opens a menu of all.
-    static constexpr std::array<PieceKind, kPieceKindCount> kHotbar = {
-        PieceKind::Power, PieceKind::Lamp, PieceKind::And, PieceKind::Or,  PieceKind::Not,  PieceKind::Xor,
-        PieceKind::Nand,  PieceKind::Nor,  PieceKind::Xnor, PieceKind::Buf, PieceKind::Relay};
+    static constexpr int kHotbarCount = 14;
+    static constexpr std::array<PieceKind, kHotbarCount> kHotbar = {
+        PieceKind::Power, PieceKind::Lamp, PieceKind::And,   PieceKind::Or, PieceKind::Not, PieceKind::Xor, PieceKind::Nand,
+        PieceKind::Nor,   PieceKind::Xnor, PieceKind::Buf,   PieceKind::Relay, PieceKind::In, PieceKind::Out,
+        PieceKind::Clock};
     // A hotbar slot, in view pixels.
     static pxRect SlotRect(int index);
     // A toolbar button, in view pixels, along the top beside the hotbar.
@@ -97,7 +99,7 @@ public:
     std::optional<Command> TakeCommand();
     // Selects exactly `entities`, as after a paste.
     void SelectOnly(std::span<const pixie::Entity> entities);
-    // While the player types a new template's name: what is typed so far.
+    // While the player types a new template's name, or a piece's label (L): what is typed so far.
     bool IsNaming() const { return naming_.has_value(); }
     const std::string& TypedName() const;
     // The longest name a template takes.
@@ -162,10 +164,14 @@ private:
     bool Enabled(pixie::World& world, Action action) const;
     // Removes the selected bend alone; without one, the selected wires and pieces.
     void DeleteSelection(pixie::World& world);
-    // Types a template's name from the keys: letters (Shift for capitals), digits, space, and -;
-    // Backspace erases, Enter makes the template, Esc gives up. The engine's input has no typed text,
-    // so the keys stand for the characters of a US layout.
+    // Types a template's name or a label from the keys: letters (Shift for capitals), digits, space,
+    // and -; Backspace erases, Enter makes the template or sets the label, Esc gives up. The engine's
+    // input has no typed text, so the keys stand for the characters of a US layout.
     void TypeName(pixie::World& world, const pixie::Input& input);
+    // Takes the selected chips apart into their loose pieces, and selects those.
+    void ExplodeSelection(pixie::World& world);
+    // Whether an entity shows: at the top, or inside a chip open on screen.
+    static bool Shown(pixie::Entity entity);
     // Selects what the box from boxStart_ to `cursor` holds: the pieces whose centers are in it, and
     // the wires whose two ends are then selected.
     void FinishBox(pixie::World& world, const pixie::Camera2D& camera, pxPoint cursor);
@@ -192,6 +198,7 @@ private:
     std::vector<entt::entity> selection_;
     std::optional<BendRef> bend_;
     pixie::Entity wiringFrom_;
+    int wiringPin_ = 0;
     std::vector<pxPoint> bends_;
     // A press on a piece: where, and where the selection was, until it is released.
     pixie::Entity pressed_;
@@ -205,6 +212,8 @@ private:
     std::vector<entt::entity> boxBase_;
     std::optional<Command> command_;
     std::optional<std::string> naming_;
+    // The piece whose label is typed; none while a template's name is.
+    pixie::Entity labelling_;
     std::string clipboard_;
     pxPoint cursor_;
     std::string message_;

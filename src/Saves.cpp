@@ -1,5 +1,6 @@
 #include "Saves.hpp"
 
+#include "Chips.hpp"
 #include "Pieces.hpp"
 #include "Sandbox.hpp"
 #include "Wires.hpp"
@@ -53,12 +54,12 @@ std::vector<pixie::Entity> PartEntities(pixie::World& world, std::span<const pix
         }
     }
     world.Each<const Wire>([&](pixie::Entity entity, const Wire& wire) {
-        if (inside(wire.from) && inside(wire.to)) {
+        if (!entity.Has<Inside>() && inside(wire.from) && inside(wire.to)) {
             entities.push_back(entity);
             ++wireCount;
         }
     });
-    return entities;
+    return WithContents(world, entities);
 }
 
 // The text of the file at `path`, or nothing when it cannot be opened.
@@ -159,9 +160,17 @@ std::vector<pixie::Entity> PasteCopy(pixie::World& world, const pixie::Component
     if (!report.ok) {
         return {};
     }
+    std::vector<pixie::Entity> top;
+    for (const pixie::Entity entity : report.entities) {
+        if (!entity.Has<Inside>()) {
+            top.push_back(entity);
+        } else if (entity.Has<Piece>()) {
+            UpdateLook(entity, false);
+        }
+    }
     std::vector<pixie::Entity> pieces;
     pxVec2 sum(0.0, 0.0);
-    for (const pixie::Entity entity : report.entities) {
+    for (const pixie::Entity entity : top) {
         if (entity.TryGet<Piece>() != nullptr) {
             pieces.push_back(entity);
             sum += entity.Get<pixie::Transform2D>().position - pxPoint(0.0, 0.0);
@@ -178,7 +187,7 @@ std::vector<pixie::Entity> PasteCopy(pixie::World& world, const pixie::Component
         world.ResetInterpolation(piece);
         UpdateLook(piece, false);
     }
-    for (pixie::Entity entity : report.entities) {
+    for (pixie::Entity entity : top) {
         if (auto* wire = entity.TryGet<Wire>()) {
             for (pxPoint& bend : wire->bends) {
                 bend = bend + moved;
@@ -191,33 +200,15 @@ std::vector<pixie::Entity> PasteCopy(pixie::World& world, const pixie::Component
             }
         }
     }
-    return report.entities;
+    return top;
 }
 
-PinCounts CountPins(pixie::World& world, std::span<const pixie::Entity> pieces) {
-    const auto inside = [&](entt::entity id) {
-        return std::any_of(pieces.begin(), pieces.end(), [&](pixie::Entity p) { return p.Id() == id; });
-    };
+PinCounts CountPins(pixie::World&, std::span<const pixie::Entity> pieces) {
     PinCounts counts;
     for (const pixie::Entity piece : pieces) {
-        const std::optional<PieceGeometry> geometry = GeometryOf(piece);
-        if (!geometry) {
-            continue;
-        }
-        for (std::size_t i = 0; i < geometry->inputs.size(); ++i) {
-            const pixie::Entity wire = WireInto(world, piece, static_cast<int>(i));
-            if (!wire || !inside(wire.Get<Wire>().from)) {
-                ++counts.inputs;
-            }
-        }
-        if (geometry->output) {
-            bool feedsInside = false;
-            world.Each<const Wire>([&](pixie::Entity, const Wire& wire) {
-                feedsInside = feedsInside || (wire.from == piece.Id() && inside(wire.to));
-            });
-            if (!feedsInside) {
-                ++counts.outputs;
-            }
+        if (const auto* p = piece.IsAlive() ? piece.TryGet<Piece>() : nullptr) {
+            counts.inputs += IsInputPort(p->kind) ? 1 : 0;
+            counts.outputs += IsOutputPort(p->kind) ? 1 : 0;
         }
     }
     return counts;
@@ -284,5 +275,16 @@ std::vector<pixie::Entity> PlaceTemplate(pixie::World& world, const pixie::Compo
     if (!text) {
         return {};
     }
-    return PasteCopy(world, types, *text, at, pxVec2(0.0, 0.0));
+    const std::optional<nlohmann::json> meta = MetaOf(*text);
+    const pixie::EntitiesReport report = pixie::ReadEntities(world, types, *text, pixie::SceneIds::New);
+    if (!report.ok) {
+        return {};
+    }
+    for (pixie::Entity entity : report.entities) {
+        if (entity.Has<Piece>()) {
+            UpdateLook(entity, false);
+        }
+    }
+    const std::string name = meta ? meta->value("name", file.stem().string()) : file.stem().string();
+    return {MakeChip(world, report.entities, name, Sandbox::Snap(at))};
 }

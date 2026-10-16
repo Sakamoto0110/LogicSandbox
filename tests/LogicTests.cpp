@@ -94,26 +94,26 @@ TEST(PinsTurnAndMirrorWithThePiece) {
     const double scale = kPieceSize / kSpritePixels;
     const pixie::Transform2D plain{pxPoint(100.0, 50.0), 0.0, pxVec2(scale, scale)};
     const PieceGeometry g = GeometryOf(gate, plain);
-    CHECK(g.inputs.size() == 2 && g.output.has_value());
+    CHECK(g.inputs.size() == 2 && g.Output().has_value());
     // The output on the right, pointing right; the inputs on the left, pointing left, top one first.
-    CHECK(g.output->end.x > 100.0 + kPieceSize * 0.3 && std::abs(g.output->out.x - 1.0) < 1e-9);
+    CHECK(g.Output()->end.x > 100.0 + kPieceSize * 0.3 && std::abs(g.Output()->out.x - 1.0) < 1e-9);
     CHECK(g.inputs[0].end.x < 100.0 - kPieceSize * 0.3 && g.inputs[0].out.x < -0.99 && g.inputs[0].end.y < g.inputs[1].end.y);
     // The stub reaches kStub out of the body.
-    CHECK(std::abs(std::hypot(g.output->end.x - g.output->base.x, g.output->end.y - g.output->base.y) - kStub) < 1e-9);
+    CHECK(std::abs(std::hypot(g.Output()->end.x - g.Output()->base.x, g.Output()->end.y - g.Output()->base.y) - kStub) < 1e-9);
 
     // Turned a quarter, the output points down (+Y); mirrored, it is on the left.
     const pixie::Transform2D turned{pxPoint(100.0, 50.0), std::numbers::pi / 2.0, pxVec2(scale, scale)};
     const PieceGeometry t = GeometryOf(gate, turned);
-    CHECK(t.output->end.y > 50.0 + kPieceSize * 0.3 && t.output->out.y > 0.99);
+    CHECK(t.Output()->end.y > 50.0 + kPieceSize * 0.3 && t.Output()->out.y > 0.99);
     const pixie::Transform2D mirrored{pxPoint(100.0, 50.0), 0.0, pxVec2(-scale, scale)};
     const PieceGeometry m = GeometryOf(gate, mirrored);
-    CHECK(m.output->end.x < 100.0 - kPieceSize * 0.3 && m.output->out.x < -0.99 && m.inputs[0].out.x > 0.99);
+    CHECK(m.Output()->end.x < 100.0 - kPieceSize * 0.3 && m.Output()->out.x < -0.99 && m.inputs[0].out.x > 0.99);
 
     // A relay's pins sit across its circle, and turn too.
     Piece relay;
     relay.kind = PieceKind::Relay;
     const PieceGeometry r = GeometryOf(relay, pixie::Transform2D{pxPoint(0.0, 0.0), std::numbers::pi / 2.0, pxVec2(1.0, 1.0)});
-    CHECK(r.inputs.size() == 1 && Near(r.output->end, pxPoint(0.0, kRelayRadius + kStub)));
+    CHECK(r.inputs.size() == 1 && Near(r.Output()->end, pxPoint(0.0, kRelayRadius + kStub)));
 }
 
 TEST(TheBodyIsWhereTheGateIsDrawn) {

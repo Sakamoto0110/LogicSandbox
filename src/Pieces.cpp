@@ -17,9 +17,10 @@
 namespace {
 
 constexpr std::array<std::string_view, kPieceKindCount> kNames = {
-    "And", "Or", "Not", "Xor", "Nand", "Nor", "Xnor", "Buf", "Power", "Lamp", "Relay"};
+    "And", "Or", "Not", "Xor", "Nand", "Nor", "Xnor", "Buf", "Power", "Lamp", "Relay", "In", "Out", "Clock", "Chip"};
 constexpr std::array<std::string_view, kPieceKindCount> kDisplayNames = {
-    "AND", "OR", "NOT", "XOR", "NAND", "NOR", "XNOR", "BUF", "power source", "lamp", "relay"};
+    "AND", "OR", "NOT", "XOR", "NAND", "NOR", "XNOR", "BUF", "power source", "lamp", "relay", "input port", "output port",
+    "clock", "chip"};
 constexpr std::array<std::string_view, 8> kGateSprites = {"and", "or", "not", "xor", "nand", "nor", "xnor", "buf"};
 
 constexpr std::size_t Index(PieceKind kind) {
@@ -61,6 +62,20 @@ pxVec2 Normalized(pxVec2 v) {
     return length > 0.0 ? v / length : pxVec2(1.0, 0.0);
 }
 
+// A point of a box's own space in the World: scaled (mirrored by a negative X), then turned and moved.
+pxPoint BoxPoint(const pixie::Transform2D& transform, pxPoint local) {
+    const double x = local.x * transform.scale.x;
+    const double y = local.y * transform.scale.y;
+    const double c = std::cos(transform.rotation);
+    const double s = std::sin(transform.rotation);
+    return pxPoint(transform.position.x + c * x - s * y, transform.position.y + s * x + c * y);
+}
+
+// The heights of `count` pins kPinPitch apart, centered on the box.
+double PinHeight(int index, int count) {
+    return (index - (count - 1) * 0.5) * kPinPitch;
+}
+
 } // namespace
 
 std::vector<std::string> PieceKindNames() {
@@ -75,17 +90,61 @@ bool IsGate(PieceKind kind) {
     return Index(kind) < kGateSprites.size();
 }
 
+bool IsInputPort(PieceKind kind) {
+    return kind == PieceKind::Power || kind == PieceKind::In;
+}
+
+bool IsOutputPort(PieceKind kind) {
+    return kind == PieceKind::Lamp || kind == PieceKind::Out;
+}
+
+bool IsBox(PieceKind kind) {
+    return kind == PieceKind::In || kind == PieceKind::Out || kind == PieceKind::Clock || kind == PieceKind::Chip;
+}
+
 int InputCount(PieceKind kind, int requested) {
     switch (kind) {
     case PieceKind::Power:
+    case PieceKind::Clock:
         return 0;
     case PieceKind::Not:
     case PieceKind::Buf:
     case PieceKind::Lamp:
     case PieceKind::Relay:
+    case PieceKind::In:
+    case PieceKind::Out:
         return 1;
+    case PieceKind::Chip:
+        return std::max(requested, 0);
     default:
         return std::clamp(requested, 1, 4);
+    }
+}
+
+int OutputCount(const Piece& piece) {
+    switch (piece.kind) {
+    case PieceKind::Lamp:
+        return 0;
+    case PieceKind::Chip:
+        return std::max(piece.outputs, 0);
+    default:
+        return 1;
+    }
+}
+
+pxVec2 BoxHalfSize(const Piece& piece) {
+    switch (piece.kind) {
+    case PieceKind::In:
+    case PieceKind::Out:
+        return pxVec2(16.0, 10.0);
+    case PieceKind::Clock:
+        return pxVec2(18.0, 18.0);
+    case PieceKind::Chip: {
+        const int pins = std::max({InputCount(piece.kind, piece.inputs), OutputCount(piece), 1});
+        return pxVec2(kChipHalfWidth, pins * kPinPitch * 0.5 + 8.0);
+    }
+    default:
+        return pxVec2(0.0, 0.0);
     }
 }
 
@@ -114,9 +173,15 @@ bool Evaluate(const Piece& piece, const std::vector<bool>& inputs) {
     case PieceKind::Buf:
     case PieceKind::Lamp:
     case PieceKind::Relay:
+    case PieceKind::Out:
         return at(0);
     case PieceKind::Power:
+    case PieceKind::Clock:
         return piece.on;
+    case PieceKind::In:
+        return at(0) || piece.on;
+    case PieceKind::Chip:
+        return false;
     }
     return false;
 }
@@ -162,6 +227,27 @@ PieceGeometry GeometryOf(const Piece& piece, const pixie::Transform2D& transform
     geometry.center = transform.position;
     const int count = InputCount(piece.kind, piece.inputs);
 
+    if (IsBox(piece.kind)) {
+        const pxVec2 half = BoxHalfSize(piece);
+        const auto pin = [&](double side, double y) {
+            Pin p;
+            p.base = BoxPoint(transform, pxPoint(side * half.x, y));
+            p.end = BoxPoint(transform, pxPoint(side * (half.x + kStub), y));
+            p.out = Normalized(p.end - p.base);
+            return p;
+        };
+        for (int i = 0; i < count; ++i) {
+            geometry.inputs.push_back(pin(-1.0, PinHeight(i, count)));
+        }
+        const int outputs = OutputCount(piece);
+        for (int i = 0; i < outputs; ++i) {
+            geometry.outputs.push_back(pin(1.0, PinHeight(i, outputs)));
+        }
+        geometry.body = {BoxPoint(transform, pxPoint(-half.x, -half.y)), BoxPoint(transform, pxPoint(half.x, -half.y)),
+                         BoxPoint(transform, pxPoint(half.x, half.y)), BoxPoint(transform, pxPoint(-half.x, half.y))};
+        return geometry;
+    }
+
     if (piece.kind == PieceKind::Relay) {
         const auto pin = [&](double side) {
             Pin p;
@@ -171,7 +257,7 @@ PieceGeometry GeometryOf(const Piece& piece, const pixie::Transform2D& transform
             return p;
         };
         geometry.inputs.push_back(pin(-1.0));
-        geometry.output = pin(1.0);
+        geometry.outputs.push_back(pin(1.0));
         const double r = kRelayRadius;
         geometry.body = {RelayPoint(transform, pxPoint(-r, -r)), RelayPoint(transform, pxPoint(r, -r)),
                          RelayPoint(transform, pxPoint(r, r)), RelayPoint(transform, pxPoint(-r, r))};
@@ -199,7 +285,7 @@ PieceGeometry GeometryOf(const Piece& piece, const pixie::Transform2D& transform
         }
     }
     if (shape->output && shape->outputSide) {
-        geometry.output = pin(*shape->output, *shape->outputSide);
+        geometry.outputs.push_back(pin(*shape->output, *shape->outputSide));
     }
     const pxRect& b = shape->body;
     geometry.body = {at(pxPoint(b.x, b.y)), at(pxPoint(b.x + b.width, b.y)), at(pxPoint(b.x + b.width, b.y + b.height)),
@@ -208,6 +294,19 @@ PieceGeometry GeometryOf(const Piece& piece, const pixie::Transform2D& transform
 }
 
 bool BodyContains(const Piece& piece, const pixie::Transform2D& transform, pxPoint point) {
+    if (IsBox(piece.kind)) {
+        // The point in the box's own space: moved, turned back, and scaled back.
+        const double c = std::cos(transform.rotation);
+        const double s = std::sin(transform.rotation);
+        const double dx = point.x - transform.position.x;
+        const double dy = point.y - transform.position.y;
+        const double sx = std::abs(transform.scale.x) > 1e-9 ? transform.scale.x : 1.0;
+        const double sy = std::abs(transform.scale.y) > 1e-9 ? transform.scale.y : 1.0;
+        const double x = (c * dx + s * dy) / sx;
+        const double y = (-s * dx + c * dy) / sy;
+        const pxVec2 half = BoxHalfSize(piece);
+        return std::abs(x) <= half.x + 2.0 && std::abs(y) <= half.y + 2.0;
+    }
     if (piece.kind == PieceKind::Relay) {
         return std::hypot(point.x - transform.position.x, point.y - transform.position.y) <= kRelayRadius + 2.0;
     }
@@ -222,15 +321,18 @@ bool BodyContains(const Piece& piece, const pixie::Transform2D& transform, pxPoi
 
 pixie::Entity CreatePiece(pixie::World& world, PieceKind kind, pxPoint at) {
     pixie::Entity entity = world.Create(DisplayName(kind));
-    const double scale = kind == PieceKind::Relay ? 1.0 : kPieceSize / kSpritePixels;
+    const double scale = kind == PieceKind::Relay || IsBox(kind) ? 1.0 : kPieceSize / kSpritePixels;
     entity.Add<pixie::Transform2D>(pixie::Transform2D{at, 0.0, pxVec2(scale, scale)});
     Piece& piece = entity.Add<Piece>();
     piece.kind = kind;
     piece.inputs = InputCount(kind, 2);
     entity.Add<PieceState>();
+    if (kind == PieceKind::In) {
+        piece.on = false;
+    }
     if (kind == PieceKind::Relay) {
         entity.Add<pixie::Shape>(pixie::Shape{pixie::ShapeKind::Circle, pxVec2(kRelayRadius, kRelayRadius), kLow});
-    } else {
+    } else if (!IsBox(kind)) {
         entity.Add<pixie::Sprite>();
     }
     UpdateLook(entity, false);
@@ -253,10 +355,19 @@ void UpdateLook(pixie::Entity entity, bool lit) {
 void DescribePiece(pixie::ComponentTypes& types) {
     types.Add<Piece>("Piece")
         .Field<&Piece::kind>("kind", PieceKindNames())
-        .Tooltip("What the piece is: a gate, a power source, a lamp, or a relay.")
+        .Tooltip("What the piece is: a gate, a power source, a lamp, a relay, a port, a clock, or a chip.")
         .Field<&Piece::inputs>("inputs")
-        .Tooltip("How many inputs a gate has; NOT, BUF, the lamp, and the relay have one, a power source none.")
-        .Range(1.0, 4.0, 1.0)
+        .Tooltip("How many inputs a gate has (1 to 4); NOT, BUF, the lamp, the relay, and the ports have one, a "
+                 "power source and a clock none, a chip one per input port inside it.")
+        .Range(0.0, 64.0, 1.0)
         .Field<&Piece::on>("on")
-        .Tooltip("Whether a power source is switched on.");
+        .Tooltip("Whether a power source or an unwired In port is switched on, or a clock runs.")
+        .Field<&Piece::label>("label")
+        .Tooltip("A name shown beside the piece; a chip's pins take their ports' labels.")
+        .Field<&Piece::period>("period")
+        .Tooltip("A clock's half period, in seconds: how long its output stays at 0 or at 1.")
+        .Range(0.0625, 8.0)
+        .Field<&Piece::outputs>("outputs")
+        .Tooltip("A chip's outputs, one per output port inside it.")
+        .Range(0.0, 64.0, 1.0);
 }

@@ -1,5 +1,7 @@
 #include "Wires.hpp"
 
+#include "Chips.hpp"
+
 #include "pixie/runtime/ComponentTypes.hpp"
 #include "pixie/runtime/Path.hpp"
 #include "pixie/runtime/Scene.hpp"
@@ -92,14 +94,25 @@ bool SegmentsTouch(pxPoint a, pxPoint b, pxPoint c, pxPoint d) {
     return OnSegment(a, b, c) || OnSegment(a, b, d) || OnSegment(c, d, a) || OnSegment(c, d, b);
 }
 
-// The pin of `piece`: its output, or its input `index`.
-std::optional<Pin> OutputOf(pixie::Entity piece) {
-    const auto geometry = GeometryOf(piece);
-    return geometry ? geometry->output : std::nullopt;
+// Where a piece's pins are for routing its wires: in the World, or in its chip's content space when it
+// lies in one, where its wires' routes are kept.
+std::optional<PieceGeometry> RouteGeometryOf(pixie::Entity piece) {
+    if (piece.IsAlive() && piece.Has<Piece>()) {
+        if (const auto* inside = piece.TryGet<Inside>()) {
+            return GeometryOf(piece.Get<Piece>(), LocalTransform(*inside));
+        }
+    }
+    return GeometryOf(piece);
+}
+
+// The pin of `piece`, for routing: its output `index`, or its input `index`.
+std::optional<Pin> OutputPin(pixie::Entity piece, int index) {
+    const auto geometry = RouteGeometryOf(piece);
+    return geometry && index >= 0 ? geometry->Output(static_cast<std::size_t>(index)) : std::nullopt;
 }
 
 std::optional<Pin> InputOf(pixie::Entity piece, int index) {
-    const auto geometry = GeometryOf(piece);
+    const auto geometry = RouteGeometryOf(piece);
     if (!geometry || index < 0 || static_cast<std::size_t>(index) >= geometry->inputs.size()) {
         return std::nullopt;
     }
@@ -170,7 +183,7 @@ std::optional<PieceGeometry> GeometryOf(pixie::Entity piece) {
 }
 
 WireProblem CheckWire(pixie::World& world, pixie::Entity from, pixie::Entity to, int toPin,
-                      std::span<const pxPoint> route, pixie::Entity ignore) {
+                      std::span<const pxPoint> route, pixie::Entity ignore, int fromPin) {
     if (from.Id() == to.Id()) {
         return WireProblem::ToItself;
     }
@@ -179,19 +192,20 @@ WireProblem CheckWire(pixie::World& world, pixie::Entity from, pixie::Entity to,
     }
     WireProblem problem = WireProblem::None;
     world.Each<const Wire, const pixie::Path>([&](pixie::Entity other, const Wire& wire, const pixie::Path& path) {
-        if (problem != WireProblem::None || (ignore.IsAlive() && other.Id() == ignore.Id())) {
+        if (problem != WireProblem::None || (ignore.IsAlive() && other.Id() == ignore.Id()) || other.Has<Inside>()) {
             return;
         }
         if (wire.to == to.Id() && wire.toPin == toPin) {
             problem = WireProblem::InputTaken;
-        } else if (wire.from != from.Id() && PolylinesTouch(route, path.points)) {
+        } else if ((wire.from != from.Id() || wire.fromPin != fromPin) && PolylinesTouch(route, path.points)) {
             problem = WireProblem::Crosses;
         }
     });
     return problem;
 }
 
-pixie::Entity CreateWire(pixie::World& world, pixie::Entity from, pixie::Entity to, int toPin, std::vector<pxPoint> bends) {
+pixie::Entity CreateWire(pixie::World& world, pixie::Entity from, pixie::Entity to, int toPin, std::vector<pxPoint> bends,
+                         int fromPin) {
     pixie::Entity entity = world.Create("wire");
     entity.Add<pixie::Transform2D>();
     pixie::Path& path = entity.Add<pixie::Path>();
@@ -200,10 +214,11 @@ pixie::Entity CreateWire(pixie::World& world, pixie::Entity from, pixie::Entity 
     path.color = kLow;
     path.fillColor = kLow;
     path.fill = 0.0;
-    entity.Add<Wire>(Wire{from.Id(), to.Id(), toPin, std::move(bends)});
+    entity.Add<Wire>(Wire{from.Id(), to.Id(), toPin, std::move(bends), fromPin});
     WireState& state = entity.Add<WireState>();
-    if (const auto* source = from.TryGet<PieceState>()) {
-        state.sent = source->output;
+    if (const auto* source = from.TryGet<PieceState>(); source != nullptr && fromPin >= 0 &&
+                                                         static_cast<std::size_t>(fromPin) < source->outputs.size()) {
+        state.sent = source->outputs[static_cast<std::size_t>(fromPin)];
     }
     state.front = 0.0;
     pixie::AddToScene(entity);
@@ -220,7 +235,7 @@ bool RouteAgain(pixie::World& world, pixie::Entity entity) {
     if (!world.Registry().valid(wire->from) || !world.Registry().valid(wire->to)) {
         return false;
     }
-    const auto from = OutputOf(world.Wrap(wire->from));
+    const auto from = OutputPin(world.Wrap(wire->from), wire->fromPin);
     const auto to = InputOf(world.Wrap(wire->to), wire->toPin);
     if (!from || !to) {
         return false;
@@ -288,6 +303,10 @@ void RemovePiece(pixie::World& world, pixie::Entity piece) {
     for (pixie::Entity wire : WiresOf(world, piece)) {
         RemoveWire(world, wire);
     }
+    if (piece.Get<Piece>().kind == PieceKind::Chip) {
+        DestroyChip(world, piece);
+        return;
+    }
     piece.Destroy();
 }
 
@@ -315,7 +334,11 @@ void DescribeWire(pixie::ComponentTypes& types) {
         .Field<&Wire::toPin>("toPin")
         .Label("input")
         .Tooltip("Which input of that piece, from 0 at the first.")
-        .Range(0.0, 3.0, 1.0)
+        .Range(0.0, 63.0, 1.0)
         .Field<&Wire::bends>("bends")
-        .Tooltip("The points the wire's route passes through, in world units.");
+        .Tooltip("The points the wire's route passes through, in world units.")
+        .Field<&Wire::fromPin>("fromPin")
+        .Label("output")
+        .Tooltip("Which output of the piece it starts at, from 0 at the first; most pieces have one.")
+        .Range(0.0, 63.0, 1.0);
 }

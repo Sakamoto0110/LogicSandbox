@@ -51,15 +51,15 @@ Copy CopyPieces(pixie::World& world, const pixie::ComponentTypes& types, std::sp
 
 // Adds a copy's pieces and wires to the World under new scene IDs, its wires between the new pieces,
 // moved so that the pieces' middle lands on `at` (snapped to the grid), or else by `offset`; each
-// piece gets its look and each wire its route, dark. Returns what it added; nothing when the copy
-// cannot be read. Not during a step.
+// piece gets its look and each wire its route, dark; chips keep their content. Returns what it added
+// at the top (not the chips' content); nothing when the copy cannot be read. Not during a step.
 std::vector<pixie::Entity> PasteCopy(pixie::World& world, const pixie::ComponentTypes& types, std::string_view text,
                                      std::optional<pxPoint> at, pxVec2 offset);
 
-// A part of a circuit saved under a name, to be placed again: some pieces and the wires between them,
-// in the same form, with the meta {"kind": "template", "name", "inputs", "outputs", "pieces",
-// "wires"}. Its inputs are the input pins not fed from inside it, and its outputs the output pins
-// that feed nothing inside it.
+// A part of a circuit saved under a name, to be placed again as a chip: some pieces, the wires between
+// them, and everything inside the chips among them, in the same form, with the meta {"kind":
+// "template", "name", "inputs", "outputs", "pieces", "wires"}. Its inputs are its power sources and
+// In ports, its outputs its lamps and Out ports: the chip's pins.
 struct TemplateInfo {
     std::filesystem::path path;
     std::string name;
@@ -69,7 +69,7 @@ struct TemplateInfo {
     int wires = 0;
 };
 
-// How many inputs and outputs `pieces` have as a template.
+// How many inputs and outputs `pieces` have as a template: their input and output ports.
 struct PinCounts {
     int inputs = 0;
     int outputs = 0;
@@ -88,7 +88,7 @@ SaveReport SaveTemplate(pixie::World& world, const pixie::ComponentTypes& types,
 // The templates in `folder`, by name; files that are not templates are left out.
 std::vector<TemplateInfo> ListTemplates(const std::filesystem::path& folder);
 
-// Places the template saved at `file` with its middle at `at`, as PasteCopy does: new scene IDs, its
-// wires between its new pieces. Returns what it added; nothing when the file cannot be read.
+// Places the template saved at `file` as a chip at `at` (snapped to the grid), its content under new
+// scene IDs inside it. Returns the chip; none when the file cannot be read.
 std::vector<pixie::Entity> PlaceTemplate(pixie::World& world, const pixie::ComponentTypes& types, const std::filesystem::path& file,
                                          pxPoint at);
