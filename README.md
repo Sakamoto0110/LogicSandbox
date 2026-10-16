@@ -2,7 +2,7 @@
 
 A sandbox of logic circuits on PixieEngine: place gates, power sources, lamps, and relays, wire
 outputs to inputs, and light a lamp. Stage 1 of the engine's PIXIE-PROPOSAL-009 (PIXIE-TODO-032);
-stage 1.5 adds saves (done) and templates (next).
+stage 1.5 adds saves and templates.
 
 ## Play
 
@@ -24,6 +24,9 @@ stage 1.5 adds saves (done) and templates (next).
 | Middle drag, wheel | Pans, and zooms around the cursor |
 | Ctrl + C | Copies the selected pieces and the wires between them |
 | Ctrl + V | Pastes the copy around the cursor, with new pieces, selected |
+| Tab | Switches the hotbar between the pieces and the templates |
+| 1 to 9, 0 (Templates page) | Chooses one of the first nine templates, or opens the menu of all; a click on a slot or a row does the same |
+| Left click with a template chosen | Places it with its middle at the mouse, new and selected; places another on the next click |
 | T | Makes the selected pieces a template: type its name (letters, digits, spaces, -), Enter saves, Esc gives up |
 | Ctrl + S | Saves the circuit, replacing the last save |
 | Ctrl + O | Replaces the circuit with the saved one; signals start dark and run again |
@@ -45,8 +48,10 @@ one names its key. The copy stays in the game, not in the system's clipboard.
 A template is a part of a circuit kept under a name, in `templates/<name>.json` in the game's folder
 of player files; one of the same name is replaced. Its meta holds the name, its inputs (input pins
 not fed from inside it), its outputs (output pins that feed nothing inside it), and its pieces and
-wires. Placing templates from the hotbar comes next (PIXIE-TASK-151). The name is typed from the
-keys as on a US layout, without accents: the engine's input has no typed text yet.
+wires. The hotbar's Templates page lists them by name: each slot shows the start of its name and its
+inputs > outputs, and a hovered one says the whole; the tenth slot, "...", opens a menu of them all.
+The name is typed from the keys as on a US layout, without accents: the engine's input has no typed
+text yet.
 
 The circuit has one save, `circuit.json` in the game's folder of player files
 (`%APPDATA%\LogicSandbox\` on Windows). Ctrl + S and Ctrl + O ask nothing first; the message says

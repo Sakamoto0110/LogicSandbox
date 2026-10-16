@@ -152,3 +152,75 @@ TEST(APlacedTemplateIsANewWorkingCircuit) {
     rig.Run(120);
     CHECK(OutputOf(gate));
 }
+
+// Tab shows the templates by name; 1 to 9 and a click on a slot choose one, whose slot says its name,
+// inputs, and outputs; a click on empty space places it at the mouse, again at the next click, until
+// Esc puts it down; 0 opens the menu of all, whose rows choose too; Tab goes back to the pieces.
+TEST(TheTemplatesPagePlacesTemplates) {
+    NoTemplates();
+    Rig rig;
+    BuildDemo(rig);
+    BoxTheLeftHalf(rig);
+    rig.Press(pixie::Key::T);
+    Type(rig, {pixie::Key::B, pixie::Key::E, pixie::Key::T, pixie::Key::A, pixie::Key::Enter});
+    // The gate and the lamp, as "and lamp".
+    rig.Press(pixie::Key::Escape);
+    rig.Click(rig.Screen(First(rig, PieceKind::And).Get<pixie::Transform2D>().position));
+    rig.input.SetKey(static_cast<int>(pixie::Key::LeftShift), true);
+    rig.Click(rig.Screen(First(rig, PieceKind::Lamp).Get<pixie::Transform2D>().position));
+    rig.input.SetKey(static_cast<int>(pixie::Key::LeftShift), false);
+    rig.Press(pixie::Key::T);
+    Type(rig, {pixie::Key::A, pixie::Key::N, pixie::Key::D, pixie::Key::Space, pixie::Key::L, pixie::Key::A, pixie::Key::M, pixie::Key::P,
+               pixie::Key::Enter});
+    rig.Press(pixie::Key::Escape);
+
+    rig.Press(pixie::Key::Tab);
+    CHECK(rig.Game().CurrentPage() == Page::Templates);
+    const std::vector<TemplateInfo>& templates = rig.Game().Templates();
+    CHECK(templates.size() == 2 && templates[0].name == "and lamp" && templates[1].name == "beta");
+    CHECK(rig.Game().SlotLabel(0) == "and lamp: 2 inputs, 0 outputs  (1)");
+    CHECK(rig.Game().SlotLabel(1) == "beta: 0 inputs, 1 output  (2)");
+    CHECK(rig.Game().SlotLabel(2).empty() && rig.Game().SlotLabel(Sandbox::kMenuSlot) == "All templates  (0)");
+
+    // Key 2 chooses "beta"; two clicks place it twice, each selected after placing.
+    rig.Press(pixie::Key::Num2);
+    CHECK(rig.Game().TemplateTool() == 1u && !rig.Game().Tool());
+    rig.Click(rig.Screen(pxPoint(400.0, 300.0)));
+    CHECK(Pieces(rig) == 7 && rig.Game().Message() == "Placed \"beta\".");
+    CHECK(rig.Game().Selection(rig.world).size() == 3 && rig.Game().SelectedWires(rig.world).size() == 2);
+    rig.Click(rig.Screen(pxPoint(400.0, -300.0)));
+    CHECK(Pieces(rig) == 10 && rig.Game().TemplateTool() == 1u);
+    rig.Press(pixie::Key::Escape);
+    CHECK(!rig.Game().TemplateTool());
+
+    // A click on the first slot chooses "and lamp"; key 0 opens the menu, whose second row chooses
+    // "beta" and closes it.
+    const pxRect slot = Sandbox::SlotRect(0);
+    rig.Click(pxPoint(slot.x + slot.width * 0.5, slot.y + slot.height * 0.5));
+    CHECK(rig.Game().TemplateTool() == 0u);
+    rig.Press(pixie::Key::Num0);
+    CHECK(rig.Game().IsMenuOpen());
+    const pxRect row = Sandbox::MenuRowRect(1);
+    rig.Click(pxPoint(row.x + 20.0, row.y + row.height * 0.5));
+    CHECK(!rig.Game().IsMenuOpen() && rig.Game().TemplateTool() == 1u);
+    CHECK(Pieces(rig) == 10);
+
+    // Tab goes back: key 3 is the AND gate again, and the template is put down.
+    rig.Press(pixie::Key::Tab);
+    rig.Press(pixie::Key::Num3);
+    CHECK(rig.Game().CurrentPage() == Page::Pieces && rig.Game().Tool() == PieceKind::And && !rig.Game().TemplateTool());
+}
+
+// With no templates, the page's slots choose nothing, and the menu is empty.
+TEST(AnEmptyTemplatesPageChoosesNothing) {
+    NoTemplates();
+    Rig rig;
+    rig.Press(pixie::Key::Tab);
+    CHECK(rig.Game().Templates().empty());
+    rig.Press(pixie::Key::Num1);
+    CHECK(!rig.Game().TemplateTool() && !rig.Game().Tool());
+    rig.Press(pixie::Key::Num0);
+    CHECK(rig.Game().IsMenuOpen());
+    rig.Press(pixie::Key::Escape);
+    CHECK(!rig.Game().IsMenuOpen());
+}

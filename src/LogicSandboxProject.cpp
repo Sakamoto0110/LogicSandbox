@@ -33,6 +33,7 @@ void LogicSandboxProject::PrepareCircuit(pixie::World& world) {
         path.fill = 0.0;
     });
     sandbox_.Reset();
+    sandbox_.SetTemplates(ListTemplates(TemplatesFolder(Name())));
 }
 
 void LogicSandboxProject::Build(pixie::World& world, pixie::Camera2D& camera) {
@@ -51,6 +52,9 @@ void LogicSandboxProject::BeforeStep(pixie::World& world, pixie::Camera2D& camer
     // The middle button pans and the wheel zooms, as in every view.
     pixie::SceneProject::BeforeStep(world, camera, input);
     sandbox_.Update(world, camera, input);
+    if (sandbox_.TakeTemplatesWanted()) {
+        sandbox_.SetTemplates(ListTemplates(TemplatesFolder(Name())));
+    }
     if (const std::optional<Command> command = sandbox_.TakeCommand()) {
         Run(world, *command);
     }
@@ -73,7 +77,19 @@ void LogicSandboxProject::Run(pixie::World& world, const Command& command) {
     }
     case Action::Template:
         sandbox_.Say(world, SaveTemplate(world, types_, sandbox_.Selection(world), command.name, TemplatesFolder(Name())).message);
+        sandbox_.SetTemplates(ListTemplates(TemplatesFolder(Name())));
         break;
+    case Action::Place: {
+        const std::vector<pixie::Entity> placed = command.at ? PlaceTemplate(world, types_, command.file, *command.at) : std::vector<pixie::Entity>{};
+        if (placed.empty()) {
+            sandbox_.Say(world, std::format("Could not place \"{}\": its file cannot be read.", command.name));
+            sandbox_.SetTemplates(ListTemplates(TemplatesFolder(Name())));
+            break;
+        }
+        sandbox_.SelectOnly(placed);
+        sandbox_.Say(world, std::format("Placed \"{}\".", command.name));
+        break;
+    }
     case Action::Copy: {
         const std::vector<pixie::Entity> pieces = sandbox_.Selection(world);
         if (pieces.empty()) {

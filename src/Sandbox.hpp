@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Pieces.hpp"
+#include "Saves.hpp"
 
 #include "pixie/Camera2D.hpp"
 #include "pixie/Input.hpp"
@@ -10,6 +11,7 @@
 #include <pixie/pxRect.hpp>
 
 #include <array>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
@@ -33,18 +35,23 @@ struct BendRef {
     std::size_t index = 0;
 };
 
-// What the toolbar's buttons do, left to right.
-enum class Action { Delete, Copy, Paste, Template, Save, Load };
+// What the toolbar's buttons do, left to right, and then placing a template, which no button does.
+enum class Action { Delete, Copy, Paste, Template, Save, Load, Place };
+// The toolbar's buttons: every action before Place.
 inline constexpr int kActionCount = 6;
 
 // What the player asks of the project, which owns the component types that saving, loading, copying,
-// pasting, and making templates need. `at` is where Ctrl + V pastes, in world units; the Paste button
-// gives none. `name` is a new template's.
+// pasting, and making and placing templates need. `at` is where Ctrl + V pastes or a template goes, in
+// world units; the Paste button gives none. `name` is a new template's; `file` the template to place.
 struct Command {
     Action action = Action::Save;
     std::optional<pxPoint> at;
     std::string name;
+    std::filesystem::path file;
 };
+
+// What the hotbar shows: the pieces, or the player's templates (Tab switches).
+enum class Page { Pieces, Templates };
 
 // What the player does with the circuit: the hotbar, the toolbar, placing pieces, selecting them (by
 // click or with a box) and moving them, turning and mirroring them, wiring outputs to inputs through
@@ -54,7 +61,8 @@ struct Command {
 // layer.
 class Sandbox {
 public:
-    // The hotbar's pieces, top to bottom; keys 1 to 9 choose the first nine.
+    // The hotbar's pieces, top to bottom; keys 1 to 9 choose the first nine. On the Templates page, the
+    // first nine slots hold the first nine templates by name, and the tenth (key 0) opens a menu of all.
     static constexpr std::array<PieceKind, kPieceKindCount> kHotbar = {
         PieceKind::Power, PieceKind::Lamp, PieceKind::And, PieceKind::Or,  PieceKind::Not,  PieceKind::Xor,
         PieceKind::Nand,  PieceKind::Nor,  PieceKind::Xnor, PieceKind::Buf, PieceKind::Relay};
@@ -62,6 +70,10 @@ public:
     static pxRect SlotRect(int index);
     // A toolbar button, in view pixels, along the top beside the hotbar.
     static pxRect ButtonRect(Action action);
+    // The Templates page's slot that opens the menu of all templates, and the rows of that menu, in
+    // view pixels, beside the hotbar under the toolbar.
+    static constexpr int kMenuSlot = 9;
+    static pxRect MenuRowRect(int index);
     // A pin, or a selected wire's bend, is clicked within this many view pixels of it, at any zoom.
     static constexpr double kPinReach = 10.0;
     // A wire is clicked within this many view pixels of its route.
@@ -85,13 +97,26 @@ public:
     std::optional<Command> TakeCommand();
     // Selects exactly `entities`, as after a paste.
     void SelectOnly(std::span<const pixie::Entity> entities);
-    // The copied pieces and wires, as WriteEntities wrote them; empty before the first copy.
     // While the player types a new template's name: what is typed so far.
     bool IsNaming() const { return naming_.has_value(); }
     const std::string& TypedName() const;
     // The longest name a template takes.
     static constexpr std::size_t kNameLength = 32;
 
+    // The player's templates, by name, as the project last read them; and whether the Sandbox wants
+    // them read again (the page was just shown), once.
+    const std::vector<TemplateInfo>& Templates() const { return templates_; }
+    void SetTemplates(std::vector<TemplateInfo> templates);
+    bool TakeTemplatesWanted();
+    Page CurrentPage() const { return page_; }
+    bool IsMenuOpen() const { return menuOpen_; }
+    // The chosen template, by its place in Templates(), when one is.
+    std::optional<std::size_t> TemplateTool() const { return templateTool_; }
+    // What a hovered hotbar slot says: a piece's name, or a template's with its inputs and outputs, and
+    // its key; empty for an empty slot.
+    std::string SlotLabel(int slot) const;
+
+    // The copied pieces and wires, as WriteEntities wrote them; empty before the first copy.
     const std::string& Clipboard() const { return clipboard_; }
     void SetClipboard(std::string text) { clipboard_ = std::move(text); }
 
@@ -119,6 +144,12 @@ public:
 
 private:
     void ChooseTool(PieceKind kind);
+    void ChooseTemplate(std::size_t index);
+    // Puts the chosen piece or template down.
+    void DropTool();
+    bool HasTool() const { return tool_ || templateTool_; }
+    // A click on hotbar slot `slot`, or its key.
+    void PickSlot(int slot);
     void CancelWiring();
     void Press(pixie::World& world, const pixie::Camera2D& camera, const pixie::Input& input);
     void Finish(pixie::World& world, const PinRef& target);
@@ -152,6 +183,11 @@ private:
     bool Accepts(pixie::World& world, const PinRef& input);
 
     std::optional<PieceKind> tool_;
+    Page page_ = Page::Pieces;
+    std::vector<TemplateInfo> templates_;
+    bool templatesWanted_ = false;
+    std::optional<std::size_t> templateTool_;
+    bool menuOpen_ = false;
     // Pieces and wires.
     std::vector<entt::entity> selection_;
     std::optional<BendRef> bend_;

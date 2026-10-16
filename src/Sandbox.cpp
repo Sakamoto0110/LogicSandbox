@@ -100,6 +100,7 @@ std::string_view ActionName(Action action) {
     case Action::Template: return "Template";
     case Action::Save: return "Save";
     case Action::Load: return "Load";
+    case Action::Place: return "";
     }
     return "";
 }
@@ -113,6 +114,7 @@ std::string_view ActionHint(Action action) {
     case Action::Template: return "T: the selected pieces as a template, under a name you type";
     case Action::Save: return "Ctrl + S: the whole circuit, replacing the last save";
     case Action::Load: return "Ctrl + O: the saved circuit, in place of this one";
+    case Action::Place: return "";
     }
     return "";
 }
@@ -146,6 +148,11 @@ pxRect Sandbox::ButtonRect(Action action) {
     return pxRect(left + static_cast<int>(action) * (kButtonWidth + kSlotGap), kHotbarMargin, kButtonWidth, kButtonHeight);
 }
 
+pxRect Sandbox::MenuRowRect(int index) {
+    const pxRect toolbar = ButtonRect(Action::Delete);
+    return pxRect(toolbar.x, toolbar.y + toolbar.height + 18.0 + index * 26.0, 360.0, 24.0);
+}
+
 pxPoint Sandbox::Snap(pxPoint world) {
     return pxPoint(std::round(world.x / kGrid) * kGrid, std::round(world.y / kGrid) * kGrid);
 }
@@ -162,6 +169,7 @@ void Sandbox::Reset() {
     boxBase_.clear();
     command_.reset();
     naming_.reset();
+    menuOpen_ = false;
     message_.clear();
 }
 
@@ -268,7 +276,67 @@ void Sandbox::LampLit(pixie::World& world) {
 
 void Sandbox::ChooseTool(PieceKind kind) {
     tool_ = tool_ == kind ? std::nullopt : std::optional<PieceKind>(kind);
+    templateTool_.reset();
+    menuOpen_ = false;
     CancelWiring();
+}
+
+void Sandbox::ChooseTemplate(std::size_t index) {
+    menuOpen_ = false;
+    if (index >= templates_.size()) {
+        return;
+    }
+    templateTool_ = templateTool_ == index ? std::nullopt : std::optional<std::size_t>(index);
+    tool_.reset();
+    CancelWiring();
+}
+
+void Sandbox::DropTool() {
+    tool_.reset();
+    templateTool_.reset();
+}
+
+void Sandbox::PickSlot(int slot) {
+    if (page_ == Page::Pieces) {
+        if (slot >= 0 && slot < kPieceKindCount) {
+            ChooseTool(kHotbar[static_cast<std::size_t>(slot)]);
+        }
+    } else if (slot == kMenuSlot) {
+        menuOpen_ = !menuOpen_;
+    } else if (slot >= 0 && slot < kMenuSlot) {
+        ChooseTemplate(static_cast<std::size_t>(slot));
+    }
+}
+
+void Sandbox::SetTemplates(std::vector<TemplateInfo> templates) {
+    templates_ = std::move(templates);
+    if (templateTool_ && *templateTool_ >= templates_.size()) {
+        templateTool_.reset();
+    }
+}
+
+bool Sandbox::TakeTemplatesWanted() {
+    const bool wanted = templatesWanted_;
+    templatesWanted_ = false;
+    return wanted;
+}
+
+std::string Sandbox::SlotLabel(int slot) const {
+    if (page_ == Page::Pieces) {
+        if (slot < 0 || slot >= kPieceKindCount) {
+            return {};
+        }
+        return std::string(DisplayName(kHotbar[static_cast<std::size_t>(slot)])) + (slot < 9 ? std::format("  ({})", slot + 1) : "");
+    }
+    if (slot == kMenuSlot) {
+        return "All templates  (0)";
+    }
+    if (slot < 0 || static_cast<std::size_t>(slot) >= templates_.size() || slot >= kMenuSlot) {
+        return {};
+    }
+    const TemplateInfo& info = templates_[static_cast<std::size_t>(slot)];
+    return std::format("{}: {} {}, {} {}  ({})", info.name, info.inputs, info.inputs == 1 ? "input" : "inputs", info.outputs,
+                       info.outputs == 1 ? "output" : "outputs", slot + 1);
 }
 
 void Sandbox::CancelWiring() {
@@ -432,8 +500,10 @@ void Sandbox::Update(pixie::World& world, const pixie::Camera2D& camera, const p
     if (input.WasPressed(pixie::MouseButton::Right)) {
         if (IsWiring()) {
             CancelWiring();
-        } else if (tool_) {
-            tool_.reset();
+        } else if (menuOpen_) {
+            menuOpen_ = false;
+        } else if (HasTool()) {
+            DropTool();
         } else {
             Unwire(world, camera);
         }
@@ -457,6 +527,7 @@ bool Sandbox::Enabled(pixie::World& world, Action action) const {
     case Action::Paste: return !clipboard_.empty();
     case Action::Save:
     case Action::Load: return true;
+    case Action::Place: return templateTool_.has_value();
     }
     return false;
 }
@@ -535,14 +606,25 @@ void Sandbox::Keys(pixie::World& world, const pixie::Camera2D& camera, const pix
                                             pixie::Key::Num6, pixie::Key::Num7, pixie::Key::Num8, pixie::Key::Num9};
     for (std::size_t i = 0; i < kNumbers.size(); ++i) {
         if (input.WasPressed(kNumbers[i])) {
-            ChooseTool(kHotbar[i]);
+            PickSlot(static_cast<int>(i));
         }
+    }
+    if (input.WasPressed(pixie::Key::Num0) && page_ == Page::Templates) {
+        PickSlot(kMenuSlot);
+    }
+    // Tab switches the hotbar's page; showing the templates reads them again.
+    if (input.WasPressed(pixie::Key::Tab)) {
+        page_ = page_ == Page::Pieces ? Page::Templates : Page::Pieces;
+        menuOpen_ = false;
+        templatesWanted_ = page_ == Page::Templates;
     }
     if (input.WasPressed(pixie::Key::Escape)) {
         if (IsWiring()) {
             CancelWiring();
-        } else if (tool_) {
-            tool_.reset();
+        } else if (menuOpen_) {
+            menuOpen_ = false;
+        } else if (HasTool()) {
+            DropTool();
         } else {
             selection_.clear();
             bend_.reset();
@@ -597,10 +679,21 @@ void Sandbox::Keys(pixie::World& world, const pixie::Camera2D& camera, const pix
 
 void Sandbox::Press(pixie::World& world, const pixie::Camera2D& camera, const pixie::Input& input) {
     if (const auto slot = SlotAt(cursor_)) {
-        ChooseTool(kHotbar[static_cast<std::size_t>(*slot)]);
+        PickSlot(*slot);
         return;
     }
     if (OverHotbar(cursor_)) {
+        return;
+    }
+    // The menu of all templates takes the click: a row chooses its template, anywhere else closes it.
+    if (menuOpen_) {
+        menuOpen_ = false;
+        for (std::size_t i = 0; i < templates_.size(); ++i) {
+            const pxRect r = MenuRowRect(static_cast<int>(i));
+            if (cursor_.x >= r.x && cursor_.x <= r.x + r.width && cursor_.y >= r.y && cursor_.y <= r.y + r.height) {
+                ChooseTemplate(i);
+            }
+        }
         return;
     }
     // The toolbar catches its clicks, buttons or not.
@@ -636,7 +729,7 @@ void Sandbox::Press(pixie::World& world, const pixie::Camera2D& camera, const pi
         if (pin->output) {
             wiringFrom_ = pin->piece;
             bends_.clear();
-            tool_.reset();
+            DropTool();
         } else {
             Say(world, std::string(Explain(WireProblem::FromInput)));
         }
@@ -657,6 +750,10 @@ void Sandbox::Press(pixie::World& world, const pixie::Camera2D& camera, const pi
     }
     if (pixie::Entity wire = WireAt(world, camera, cursor_)) {
         Select(wire.Id(), shift);
+        return;
+    }
+    if (templateTool_) {
+        command_ = Command{Action::Place, camera.ScreenToWorld(cursor_), templates_[*templateTool_].name, templates_[*templateTool_].path};
         return;
     }
     if (tool_) {
@@ -834,35 +931,91 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
     const pixie::TextStyle small{kFont, 11.0, pxColorRgba(150, 158, 176)};
     const std::optional<int> hoveredSlot = SlotAt(cursor_);
 
-    // The hotbar, on the left.
+    // The hotbar, on the left: the pieces, or the templates (Tab), with the page's name under it.
     const pxRect last = SlotRect(kPieceKindCount - 1);
-    screen.Rect(pxPoint(kHotbarMargin - 6.0, kHotbarMargin - 6.0), pxVec2(kSlot + 12.0, last.y + last.height - kHotbarMargin + 12.0),
+    screen.Rect(pxPoint(kHotbarMargin - 6.0, kHotbarMargin - 6.0), pxVec2(kSlot + 12.0, last.y + last.height - kHotbarMargin + 34.0),
                 kPanel);
-    for (int i = 0; i < kPieceKindCount; ++i) {
-        const PieceKind kind = kHotbar[static_cast<std::size_t>(i)];
-        const pxRect r = SlotRect(i);
-        const bool chosen = tool_ == kind;
-        const bool hot = hoveredSlot == i;
-        screen.Rect(pxPoint(r.x, r.y), pxVec2(r.width, r.height),
-                    chosen ? pxColorRgba(255, 210, 74, 90) : (hot ? pxColorRgba(60, 70, 96) : pxColorRgba(30, 36, 52)));
-        if (kind == PieceKind::Relay) {
-            ScreenDot(screen, pxPoint(r.x + r.width * 0.5, r.y + r.height * 0.5), 7.0, kBody);
-        } else {
-            screen.Sprite(IconImage(kind, 32), pxPoint(r.x + 8.0, r.y + 8.0), pxVec2(32.0, 32.0),
-                          IsGate(kind) ? kBody : pxColorRgba(255, 255, 255));
+    const pxColorRgba slotColor(30, 36, 52);
+    const pxColorRgba hotColor(60, 70, 96);
+    const pxColorRgba chosenColor(255, 210, 74, 90);
+    if (page_ == Page::Pieces) {
+        for (int i = 0; i < kPieceKindCount; ++i) {
+            const PieceKind kind = kHotbar[static_cast<std::size_t>(i)];
+            const pxRect r = SlotRect(i);
+            screen.Rect(pxPoint(r.x, r.y), pxVec2(r.width, r.height), tool_ == kind ? chosenColor : (hoveredSlot == i ? hotColor : slotColor));
+            if (kind == PieceKind::Relay) {
+                ScreenDot(screen, pxPoint(r.x + r.width * 0.5, r.y + r.height * 0.5), 7.0, kBody);
+            } else {
+                screen.Sprite(IconImage(kind, 32), pxPoint(r.x + 8.0, r.y + 8.0), pxVec2(32.0, 32.0),
+                              IsGate(kind) ? kBody : pxColorRgba(255, 255, 255));
+            }
+            if (i < 9) {
+                screen.Text(std::format("{}", i + 1), pxPoint(r.x + 3.0, r.y + 1.0), small);
+            }
         }
-        if (i < 9) {
-            screen.Text(std::format("{}", i + 1), pxPoint(r.x + 3.0, r.y + 1.0), small);
+    } else {
+        // A template's slot shows the start of its name and its inputs and outputs; the tenth opens the
+        // menu of all.
+        const pixie::TextStyle tiny{kFont, 10.0, pxColorRgba(222, 228, 240)};
+        for (int i = 0; i <= kMenuSlot; ++i) {
+            const pxRect r = SlotRect(i);
+            const bool filled = i == kMenuSlot || static_cast<std::size_t>(i) < templates_.size();
+            const bool chosen = i == kMenuSlot ? menuOpen_ : templateTool_ == static_cast<std::size_t>(i);
+            screen.Rect(pxPoint(r.x, r.y), pxVec2(r.width, r.height),
+                        chosen ? chosenColor : (hoveredSlot == i && filled ? hotColor : slotColor));
+            screen.Text(std::format("{}", i == kMenuSlot ? 0 : i + 1), pxPoint(r.x + 3.0, r.y + 1.0), small);
+            if (i == kMenuSlot) {
+                const pxVec2 size = screen.MeasureText("...", label);
+                screen.Text("...", pxPoint(r.x + (r.width - size.x) * 0.5, r.y + (r.height - size.y) * 0.5), label);
+            } else if (filled) {
+                const TemplateInfo& info = templates_[static_cast<std::size_t>(i)];
+                const std::string shortName = info.name.substr(0, 6);
+                const std::string pins = std::format("{}>{}", info.inputs, info.outputs);
+                const pxVec2 nameSize = screen.MeasureText(shortName, tiny);
+                const pxVec2 pinSize = screen.MeasureText(pins, small);
+                screen.Text(shortName, pxPoint(r.x + (r.width - nameSize.x) * 0.5, r.y + 16.0), tiny);
+                screen.Text(pins, pxPoint(r.x + (r.width - pinSize.x) * 0.5, r.y + 30.0), small);
+            }
+        }
+        if (templates_.empty()) {
+            const std::string_view none = "No templates yet: select pieces and press T.";
+            const pxVec2 size = screen.MeasureText(none, small);
+            const pxRect r = SlotRect(0);
+            screen.Rect(pxPoint(r.x + r.width + 8.0, r.y + 8.0), pxVec2(size.x + 12.0, size.y + 8.0), kPanel);
+            screen.Text(none, pxPoint(r.x + r.width + 14.0, r.y + 12.0), small);
         }
     }
+    const std::string_view pageName = page_ == Page::Pieces ? "Pieces" : "Templates";
+    screen.Text(pageName, pxPoint(kHotbarMargin, last.y + last.height + 4.0), small);
     if (hoveredSlot) {
-        const PieceKind kind = kHotbar[static_cast<std::size_t>(*hoveredSlot)];
-        const std::string name = std::string(DisplayName(kind)) + (*hoveredSlot < 9 ? std::format("  ({})", *hoveredSlot + 1) : "");
-        const pxVec2 size = screen.MeasureText(name, label);
-        const pxRect r = SlotRect(*hoveredSlot);
-        const pxPoint at(r.x + r.width + 14.0, r.y + (r.height - size.y) * 0.5);
-        screen.Rect(pxPoint(at.x - 6.0, at.y - 4.0), pxVec2(size.x + 12.0, size.y + 8.0), kPanel);
-        screen.Text(name, at, label);
+        const std::string name = SlotLabel(*hoveredSlot);
+        if (!name.empty()) {
+            const pxVec2 size = screen.MeasureText(name, label);
+            const pxRect r = SlotRect(*hoveredSlot);
+            const pxPoint at(r.x + r.width + 14.0, r.y + (r.height - size.y) * 0.5);
+            screen.Rect(pxPoint(at.x - 6.0, at.y - 4.0), pxVec2(size.x + 12.0, size.y + 8.0), kPanel);
+            screen.Text(name, at, label);
+        }
+    }
+
+    // The menu of all templates, under the toolbar.
+    if (menuOpen_) {
+        const pxRect first = MenuRowRect(0);
+        const int rows = std::max(1, static_cast<int>(templates_.size()));
+        screen.Rect(pxPoint(first.x - 6.0, first.y - 6.0), pxVec2(first.width + 12.0, rows * 26.0 + 10.0), kPanel);
+        if (templates_.empty()) {
+            screen.Text("No templates yet: select pieces and press T.", pxPoint(first.x + 8.0, first.y + 4.0), small);
+        }
+        for (std::size_t i = 0; i < templates_.size(); ++i) {
+            const pxRect r = MenuRowRect(static_cast<int>(i));
+            const bool hot = cursor_.x >= r.x && cursor_.x <= r.x + r.width && cursor_.y >= r.y && cursor_.y <= r.y + r.height;
+            screen.Rect(pxPoint(r.x, r.y), pxVec2(r.width, r.height), templateTool_ == i ? chosenColor : (hot ? hotColor : slotColor));
+            const TemplateInfo& info = templates_[i];
+            screen.Text(info.name, pxPoint(r.x + 8.0, r.y + 4.0), label);
+            const std::string pins = std::format("{} in, {} out", info.inputs, info.outputs);
+            const pxVec2 size = screen.MeasureText(pins, small);
+            screen.Text(pins, pxPoint(r.x + r.width - size.x - 8.0, r.y + 6.0), small);
+        }
     }
 
     // The toolbar, along the top: dimmed buttons have nothing to act on; the hovered one says its key.
@@ -886,6 +1039,11 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
         const pxPoint at(r.x, r.y + r.height + 12.0);
         screen.Rect(pxPoint(at.x - 6.0, at.y - 4.0), pxVec2(size.x + 12.0, size.y + 8.0), kPanel);
         screen.Text(hint, at, small);
+    }
+
+    // The chosen template's name beside the cursor, where a click would place it.
+    if (templateTool_ && !OverHotbar(cursor_) && !OverToolbar(cursor_) && !IsWiring()) {
+        screen.Text(templates_[*templateTool_].name, pxPoint(cursor_.x + 14.0, cursor_.y + 10.0), label);
     }
 
     // The chosen piece under the cursor, faint, where a click would place it.
@@ -933,7 +1091,7 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
                     small);
     } else {
         screen.Text("1-9 or the bar: a piece, click to place  ·  click a dot, then a ring: a wire  ·  click a source to switch it  ·  "
-                    "R turn  ·  F mirror  ·  +/- inputs  ·  T template  ·  Ctrl+S save  ·  Ctrl+O load",
+                    "R turn  ·  F mirror  ·  +/- inputs  ·  T template  ·  Tab templates page  ·  Ctrl+S save  ·  Ctrl+O load",
                     pxPoint(helpX, view.y - 44.0), small);
         screen.Text("drag on empty space: box  ·  click a wire, then one of its bends  ·  Del remove  ·  Ctrl+C / Ctrl+V copy, paste  ·  "
                     "right click a wired ring: unwire",

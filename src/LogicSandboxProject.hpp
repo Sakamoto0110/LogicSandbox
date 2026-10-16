@@ -29,7 +29,7 @@ private:
     // (those whose ends are gone removed) and dark, and the player's gestures forgotten. Signals
     // start on the next step.
     void PrepareCircuit(pixie::World& world);
-    // Does what the player asked: save, load, copy, paste, or make a template.
+    // Does what the player asked: save, load, copy, paste, or make or place a template.
     void Run(pixie::World& world, const Command& command);
 
     // How far the Paste button moves each paste from the copy, in world units.
