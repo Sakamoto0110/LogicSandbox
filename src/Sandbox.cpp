@@ -115,7 +115,7 @@ bool OverHotbar(pxPoint cursor) {
 }
 
 constexpr std::array<Action, kActionCount> kActions = {Action::Delete, Action::Copy, Action::Paste, Action::Template,
-                                                       Action::Explode, Action::Save, Action::Load};
+                                                       Action::Explode, Action::New, Action::Save, Action::Load};
 
 std::string_view ActionName(Action action) {
     switch (action) {
@@ -124,6 +124,7 @@ std::string_view ActionName(Action action) {
     case Action::Paste: return "Paste";
     case Action::Template: return "Template";
     case Action::Explode: return "Explode";
+    case Action::New: return "New";
     case Action::Save: return "Save";
     case Action::Load: return "Load";
     case Action::Place: return "";
@@ -139,8 +140,9 @@ std::string_view ActionHint(Action action) {
     case Action::Paste: return "Ctrl + V pastes at the cursor; the button, beside the copy";
     case Action::Template: return "T: the selected pieces as a template, under a name you type";
     case Action::Explode: return "X: the selected chips taken apart into loose pieces";
-    case Action::Save: return "Ctrl + S: the whole circuit, replacing the last save";
-    case Action::Load: return "Ctrl + O: the saved circuit, in place of this one";
+    case Action::New: return "Ctrl + N: an empty circuit; the one on screen goes, unsaved";
+    case Action::Save: return "Ctrl + S: the selection, or the whole circuit, under a name, with every circuit inside it";
+    case Action::Load: return "Ctrl + O: a saved circuit; a whole one replaces this one, a part is added";
     case Action::Place: return "";
     }
     return "";
@@ -208,8 +210,9 @@ const std::string& Sandbox::TypedName() const {
 void Sandbox::TypeName(pixie::World& world, const pixie::Input& input) {
     if (input.WasPressed(pixie::Key::Escape)) {
         naming_.reset();
-        Say(world, labelling_ ? "The label stays as it was." : "No template made.");
+        Say(world, labelling_ ? "The label stays as it was." : (namingSave_ ? "Not saved." : "No template made."));
         labelling_ = {};
+        namingSave_ = false;
         return;
     }
     if (input.WasPressed(pixie::Key::Enter) || input.WasPressed(pixie::Key::KeypadEnter)) {
@@ -222,11 +225,17 @@ void Sandbox::TypeName(pixie::World& world, const pixie::Input& input) {
             return;
         }
         if (naming_->empty()) {
-            Say(world, "Type the template's name first.");
+            Say(world, namingSave_ ? "Type the save's name first." : "Type the template's name first.");
             return;
         }
-        command_ = Command{Action::Template, std::nullopt, *naming_, {}};
+        if (namingSave_) {
+            lastSave_ = *naming_;
+            command_ = Command{Action::Save, std::nullopt, *naming_, {}, std::nullopt};
+        } else {
+            command_ = Command{Action::Template, std::nullopt, *naming_, {}, std::nullopt};
+        }
         naming_.reset();
+        namingSave_ = false;
         return;
     }
     if (input.WasPressed(pixie::Key::Backspace) && !naming_->empty()) {
@@ -338,7 +347,8 @@ void Sandbox::PickSlot(int slot) {
             ChooseTool(kHotbar[static_cast<std::size_t>(slot)]);
         }
     } else if (slot == kMenuSlot) {
-        menuOpen_ = !menuOpen_;
+        menuOpen_ = !(menuOpen_ && !loadMenu_);
+        loadMenu_ = false;
     } else if (slot >= 0 && slot < kMenuSlot) {
         ChooseTemplate(static_cast<std::size_t>(slot));
     }
@@ -354,6 +364,12 @@ void Sandbox::SetTemplates(std::vector<TemplateInfo> templates) {
 bool Sandbox::TakeTemplatesWanted() {
     const bool wanted = templatesWanted_;
     templatesWanted_ = false;
+    return wanted;
+}
+
+bool Sandbox::TakeSavesWanted() {
+    const bool wanted = savesWanted_;
+    savesWanted_ = false;
     return wanted;
 }
 
@@ -532,6 +548,8 @@ std::vector<pxPoint> Sandbox::Preview(pixie::World&, const pixie::Camera2D& came
 
 void Sandbox::Update(pixie::World& world, const pixie::Camera2D& camera, const pixie::Input& input) {
     cursor_ = input.Cursor();
+    const pixie::FramebufferSize viewport = camera.Viewport();
+    viewMiddle_ = camera.ScreenToWorld(pxPoint(viewport.width * 0.5, viewport.height * 0.5));
     if (!message_.empty() && world.Elapsed() > messageUntil_) {
         message_.clear();
     }
@@ -577,6 +595,7 @@ bool Sandbox::Enabled(pixie::World& world, Action action) const {
             return piece != nullptr && piece->kind == PieceKind::Chip;
         });
     case Action::Paste: return !clipboard_.empty();
+    case Action::New:
     case Action::Save:
     case Action::Load: return true;
     case Action::Place: return templateTool_.has_value();
@@ -611,7 +630,26 @@ void Sandbox::Act(pixie::World& world, Action action, std::optional<pxPoint> at)
         }
         return;
     }
-    command_ = Command{action, at, {}};
+    if (action == Action::Save) {
+        // The selection, or the whole circuit, under a name; refused before the name is asked for.
+        if (const std::string why = WhyNotSaved(world, Selection(world), "save"); !why.empty()) {
+            Say(world, why);
+        } else {
+            naming_ = lastSave_;
+            namingSave_ = true;
+            labelling_ = {};
+        }
+        return;
+    }
+    if (action == Action::Load) {
+        // The menu of saves; a part chosen there lands in the middle of the view.
+        menuOpen_ = !(menuOpen_ && loadMenu_);
+        loadMenu_ = true;
+        savesWanted_ = menuOpen_;
+        loadAt_ = viewMiddle_;
+        return;
+    }
+    command_ = Command{action, at, {}, {}, std::nullopt};
 }
 
 void Sandbox::DeleteSelection(pixie::World& world) {
@@ -684,6 +722,8 @@ void Sandbox::Keys(pixie::World& world, const pixie::Camera2D& camera, const pix
         Act(world, Action::Save, std::nullopt);
     } else if (control && input.WasPressed(pixie::Key::O)) {
         Act(world, Action::Load, std::nullopt);
+    } else if (control && input.WasPressed(pixie::Key::N)) {
+        Act(world, Action::New, std::nullopt);
     }
     static constexpr std::array kNumbers = {pixie::Key::Num1, pixie::Key::Num2, pixie::Key::Num3, pixie::Key::Num4, pixie::Key::Num5,
                                             pixie::Key::Num6, pixie::Key::Num7, pixie::Key::Num8, pixie::Key::Num9};
@@ -787,13 +827,19 @@ void Sandbox::Press(pixie::World& world, const pixie::Camera2D& camera, const pi
     if (OverHotbar(cursor_)) {
         return;
     }
-    // The menu of all templates takes the click: a row chooses its template, anywhere else closes it.
+    // The open menu takes the click: a row chooses its template, or loads its save; anywhere else
+    // closes it.
     if (menuOpen_) {
         menuOpen_ = false;
-        for (std::size_t i = 0; i < templates_.size(); ++i) {
+        const std::size_t rows = loadMenu_ ? saves_.size() : templates_.size();
+        for (std::size_t i = 0; i < rows; ++i) {
             const pxRect r = MenuRowRect(static_cast<int>(i));
             if (cursor_.x >= r.x && cursor_.x <= r.x + r.width && cursor_.y >= r.y && cursor_.y <= r.y + r.height) {
-                ChooseTemplate(i);
+                if (loadMenu_) {
+                    command_ = Command{Action::Load, loadAt_, saves_[i].name, saves_[i].path, saves_[i]};
+                } else {
+                    ChooseTemplate(i);
+                }
             }
         }
         return;
@@ -1320,8 +1366,28 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
         }
     }
 
+    // The menu of saves, under the toolbar: each with what it is and holds.
+    if (menuOpen_ && loadMenu_) {
+        const pxRect first = MenuRowRect(0);
+        const int rows = std::max(1, static_cast<int>(saves_.size()));
+        screen.Rect(pxPoint(first.x - 6.0, first.y - 6.0), pxVec2(first.width + 12.0, rows * 26.0 + 10.0), kPanel);
+        if (saves_.empty()) {
+            screen.Text("No saves yet: Ctrl + S saves the circuit, or the selection.", pxPoint(first.x + 8.0, first.y + 4.0), small);
+        }
+        for (std::size_t i = 0; i < saves_.size(); ++i) {
+            const pxRect r = MenuRowRect(static_cast<int>(i));
+            const bool hot = cursor_.x >= r.x && cursor_.x <= r.x + r.width && cursor_.y >= r.y && cursor_.y <= r.y + r.height;
+            screen.Rect(pxPoint(r.x, r.y), pxVec2(r.width, r.height), hot ? hotColor : slotColor);
+            const SaveInfo& info = saves_[i];
+            screen.Text(info.name, pxPoint(r.x + 8.0, r.y + 4.0), label);
+            const std::string what = std::format("{}{}, {} pieces", info.whole ? "whole" : "part", info.bundle ? ", bundle" : "", info.pieces);
+            const pxVec2 size = screen.MeasureText(what, small);
+            screen.Text(what, pxPoint(r.x + r.width - size.x - 8.0, r.y + 6.0), small);
+        }
+    }
+
     // The menu of all templates, under the toolbar.
-    if (menuOpen_) {
+    if (menuOpen_ && !loadMenu_) {
         const pxRect first = MenuRowRect(0);
         const int rows = std::max(1, static_cast<int>(templates_.size()));
         screen.Rect(pxPoint(first.x - 6.0, first.y - 6.0), pxVec2(first.width + 12.0, rows * 26.0 + 10.0), kPanel);
@@ -1394,7 +1460,7 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
     // The template's name being typed, in the middle of the view.
     if (naming_) {
         const pixie::TextStyle style{kFont, 16.0, pxColorRgba(236, 238, 245)};
-        const std::string line = (labelling_ ? "Label: " : "Template name: ") + *naming_ + "_";
+        const std::string line = (labelling_ ? "Label: " : (namingSave_ ? "Save as: " : "Template name: ")) + *naming_ + "_";
         const std::string_view hint = "letters, digits, spaces, -  ·  Enter saves  ·  Esc cancels";
         const pxVec2 size = screen.MeasureText(line, style);
         const pxVec2 hintSize = screen.MeasureText(hint, small);
@@ -1417,7 +1483,7 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
                     small);
     } else {
         screen.Text("1-9 or the bar: a piece, click to place  ·  click a dot, then a ring: a wire  ·  click a source to switch it  ·  "
-                    "R turn  ·  F mirror  ·  +/- inputs  ·  T template  ·  Tab templates page  ·  Ctrl+S save  ·  Ctrl+O load",
+                    "R turn  ·  F mirror  ·  +/- inputs  ·  T template  ·  Tab templates page  ·  Ctrl+N new  ·  Ctrl+S save  ·  Ctrl+O load",
                     pxPoint(helpX, view.y - 44.0), small);
         screen.Text("drag on empty space: box  ·  click a wire, then a bend  ·  Del remove  ·  Ctrl+C / Ctrl+V  ·  L label  ·  X explode a "
                     "chip  ·  right click a wired ring: unwire  ·  zoom into a chip to see inside",

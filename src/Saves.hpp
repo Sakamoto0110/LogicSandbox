@@ -27,19 +27,6 @@ struct SaveReport {
     std::string message;
 };
 
-// circuit.json in the game's folder of player files (UserDataFolder); empty when that folder cannot
-// be made.
-std::filesystem::path CircuitPath(std::string_view projectName);
-
-// Writes the World's pieces and wires to `path`, replacing what was there; a failed write keeps the
-// old file.
-SaveReport SaveCircuit(pixie::World& world, const pixie::ComponentTypes& types, const std::filesystem::path& path);
-
-// Replaces the World's pieces and wires with those saved at `path`, keeping their scene IDs. Nothing
-// changes when there is no file, or when it is not a circuit this game reads. The loaded circuit
-// still needs its looks, routes, and dark wires (the project's PrepareCircuit). Not during a step.
-SaveReport LoadCircuit(pixie::World& world, const pixie::ComponentTypes& types, const std::filesystem::path& path);
-
 // A copy of some pieces and the wires between them, in the same form, with the meta
 // {"kind": "copy", ...}; wires with an end outside `pieces` are left out.
 struct Copy {

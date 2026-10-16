@@ -1,6 +1,7 @@
 #include "Check.hpp"
 #include "Rig.hpp"
 
+#include "Library.hpp"
 #include "Saves.hpp"
 
 #include "pixie/runtime/Scene.hpp"
@@ -17,54 +18,54 @@
 
 namespace {
 
-std::uint64_t IdOf(pixie::World& world, entt::entity entity) {
-    return world.Registry().valid(entity) ? world.Wrap(entity).Get<pixie::SceneId>().value : 0;
-}
-
-// What a circuit is, by scene ID, in an order that does not depend on the World's.
+// What a circuit is, by the places of its pieces, in an order that does not depend on the World's: a
+// load makes new entities, with new scene IDs.
 struct Snapshot {
-    std::vector<std::tuple<std::uint64_t, int, int, bool, double, double, double, double>> pieces;
-    std::vector<std::tuple<std::uint64_t, std::uint64_t, int, std::vector<std::pair<double, double>>>> wires;
+    std::vector<std::tuple<double, double, int, int, bool, double, double>> pieces;
+    std::vector<std::tuple<double, double, double, double, int, std::vector<std::pair<double, double>>>> wires;
     bool operator==(const Snapshot&) const = default;
 };
 
 Snapshot Take(pixie::World& world) {
     Snapshot s;
-    world.Each<const Piece, const pixie::Transform2D>([&](pixie::Entity e, const Piece& p, const pixie::Transform2D& t) {
-        s.pieces.emplace_back(IdOf(world, e.Id()), static_cast<int>(p.kind), p.inputs, p.on, t.position.x, t.position.y,
-                              t.rotation, t.scale.x);
+    world.Each<const Piece, const pixie::Transform2D>([&](pixie::Entity, const Piece& p, const pixie::Transform2D& t) {
+        s.pieces.emplace_back(t.position.x, t.position.y, static_cast<int>(p.kind), p.inputs, p.on, t.rotation, t.scale.x);
     });
+    const auto at = [&](entt::entity e) {
+        return world.Registry().valid(e) ? world.Wrap(e).Get<pixie::Transform2D>().position : pxPoint(0.0, 0.0);
+    };
     world.Each<const Wire>([&](pixie::Entity, const Wire& w) {
         std::vector<std::pair<double, double>> bends;
         for (const pxPoint b : w.bends) {
             bends.emplace_back(b.x, b.y);
         }
-        s.wires.emplace_back(IdOf(world, w.from), IdOf(world, w.to), w.toPin, bends);
+        s.wires.emplace_back(at(w.from).x, at(w.from).y, at(w.to).x, at(w.to).y, w.toPin, bends);
     });
     std::sort(s.pieces.begin(), s.pieces.end());
     std::sort(s.wires.begin(), s.wires.end());
     return s;
 }
 
-pixie::Entity Find(Rig& rig, PieceKind kind, int nth = 0) {
-    std::vector<pixie::Entity> found;
-    rig.world.Each<const Piece>([&](pixie::Entity e, const Piece& p) {
-        if (p.kind == kind) {
-            found.push_back(e);
+pixie::Entity Find(Rig& rig, PieceKind kind) {
+    pixie::Entity found;
+    double y = 1e300;
+    rig.world.Each<const Piece, const pixie::Transform2D>([&](pixie::Entity e, const Piece& p, const pixie::Transform2D& t) {
+        if (p.kind == kind && t.position.y < y) {
+            found = e;
+            y = t.position.y;
         }
     });
-    std::sort(found.begin(), found.end(), [&](pixie::Entity a, pixie::Entity b) { return IdOf(rig.world, a.Id()) < IdOf(rig.world, b.Id()); });
-    return nth < static_cast<int>(found.size()) ? found[static_cast<std::size_t>(nth)] : pixie::Entity{};
+    return found;
 }
 
-std::filesystem::path SavePath() {
-    return CircuitPath("LogicSandbox");
+std::filesystem::path Saves() {
+    return SavesFolder("LogicSandbox");
 }
 
-// No save, as before the player's first Ctrl + S.
+// No saves, as before the player's first Ctrl + S.
 void Forget() {
     std::error_code error;
-    std::filesystem::remove(SavePath(), error);
+    std::filesystem::remove_all(Saves(), error);
 }
 
 std::string ReadAll(const std::filesystem::path& path) {
@@ -74,29 +75,55 @@ std::string ReadAll(const std::filesystem::path& path) {
     return text.str();
 }
 
+// Ctrl + S, the name typed, and Enter.
+void SaveAs(Rig& rig, std::string_view name) {
+    rig.PressWithControl(pixie::Key::S);
+    for (const char c : name) {
+        rig.Press(static_cast<pixie::Key>(c - 'a' + static_cast<int>(pixie::Key::A)));
+    }
+    rig.Press(pixie::Key::Enter);
+}
+
+// Ctrl + O and a click on the library's save named `name`; false when the menu does not offer it.
+bool LoadByMenu(Rig& rig, std::string_view name) {
+    rig.PressWithControl(pixie::Key::O);
+    const std::vector<SaveInfo> saves = rig.Game().Saves();
+    for (std::size_t i = 0; i < saves.size(); ++i) {
+        if (saves[i].name == name && !saves[i].bundle) {
+            const pxRect r = Sandbox::MenuRowRect(static_cast<int>(i));
+            rig.Click(pxPoint(r.x + 8.0, r.y + 8.0));
+            return true;
+        }
+    }
+    rig.Press(pixie::Key::Escape);
+    return false;
+}
+
 } // namespace
 
-// Ctrl + S saves the circuit; after changes, Ctrl + O brings back the same pieces and wires, with
-// their scene IDs, and once the signals have run again, the same outputs.
+// Ctrl + S saves the whole circuit under a typed name; after changes, loading it from the menu brings
+// back the same pieces and wires in their places, and once the signals have run again, the same
+// outputs.
 TEST(ASavedCircuitLoadsAsItWas) {
     Forget();
     Rig rig;
     BuildDemo(rig);
+    rig.Press(pixie::Key::Escape);
     rig.Run(240);
     CHECK(rig.Lit(Find(rig, PieceKind::Lamp)));
     const Snapshot saved = Take(rig.world);
 
-    rig.PressWithControl(pixie::Key::S);
-    CHECK(rig.Game().Message() == "Circuit saved." && std::filesystem::is_regular_file(SavePath()));
+    SaveAs(rig, "demo");
+    CHECK(rig.Game().Message().starts_with("Saved \"demo\"") && std::filesystem::is_regular_file(Saves() / "circuits" / "demo.json"));
 
-    // Changes: the gate removed, a wire's bend gone, a new gate, and a wire being drawn.
+    // Changes: the gate removed, a new gate, and a wire being drawn.
     RemovePiece(rig.world, Find(rig, PieceKind::And));
     rig.Place(PieceKind::Xor, pxPoint(0.0, 200.0));
     rig.Click(rig.OutputEnd(Find(rig, PieceKind::Power)));
     CHECK(rig.Game().IsWiring() && !(Take(rig.world) == saved));
 
-    rig.PressWithControl(pixie::Key::O);
-    CHECK(rig.Game().Message() == "Circuit loaded.");
+    CHECK(LoadByMenu(rig, "demo"));
+    CHECK(rig.Game().Message() == "Loaded \"demo\".");
     CHECK(Take(rig.world) == saved);
     CHECK(!rig.Game().IsWiring() && rig.Game().Selection(rig.world).empty() && rig.Game().SelectedWires(rig.world).empty());
 
@@ -113,55 +140,53 @@ TEST(ASourceSavedOffComesBackOff) {
     Rig rig;
     BuildDemo(rig);
     const pixie::Entity source = Find(rig, PieceKind::Power);
-    const std::uint64_t id = IdOf(rig.world, source.Id());
-    rig.Click(rig.Screen(source.Get<pixie::Transform2D>().position));
+    const pxPoint place = source.Get<pixie::Transform2D>().position;
+    rig.Click(rig.Screen(place));
     CHECK(!source.Get<Piece>().on);
-    rig.PressWithControl(pixie::Key::S);
+    rig.Press(pixie::Key::Escape);
+    SaveAs(rig, "off");
 
-    rig.Click(rig.Screen(source.Get<pixie::Transform2D>().position));
+    rig.Click(rig.Screen(place));
     CHECK(source.Get<Piece>().on);
-    rig.PressWithControl(pixie::Key::O);
+    CHECK(LoadByMenu(rig, "off"));
     const pixie::Entity loaded = Find(rig, PieceKind::Power);
-    CHECK(IdOf(rig.world, loaded.Id()) == id && !loaded.Get<Piece>().on);
+    CHECK(loaded.Get<pixie::Transform2D>().position == place && !loaded.Get<Piece>().on);
     rig.Run(240);
     CHECK(!rig.Lit(Find(rig, PieceKind::Lamp)));
 }
 
-// Ctrl + O without a save, or with a file that is not a circuit, changes nothing and says why.
+// The menu offers nothing before the first save, and never a file that is not a circuit; choosing
+// nothing changes nothing.
 TEST(LoadingNothingOrSomethingElseChangesNothing) {
     Forget();
     Rig rig;
     BuildDemo(rig);
     const Snapshot before = Take(rig.world);
-
-    rig.PressWithControl(pixie::Key::O);
-    CHECK(rig.Game().Message().starts_with("No saved circuit yet"));
+    CHECK(!LoadByMenu(rig, "demo") && rig.Game().Saves().empty());
     CHECK(Take(rig.world) == before);
 
+    std::filesystem::create_directories(Saves() / "circuits");
     {
-        std::ofstream broken(SavePath(), std::ios::binary);
+        std::ofstream broken(Saves() / "circuits" / "broken.json", std::ios::binary);
         broken << "not a circuit";
     }
-    rig.PressWithControl(pixie::Key::O);
-    CHECK(rig.Game().Message().starts_with("Could not load the circuit"));
-    CHECK(Take(rig.world) == before);
-
-    // A set of entities that is not a circuit, as a template will be.
+    // A set of entities that is not a circuit, as a template is.
     const pixie::Entity gate = Find(rig, PieceKind::And);
-    pixie::SaveTextFile(pixie::WriteEntities(rig.world, rig.types, std::span(&gate, 1), R"({"kind": "template"})"), SavePath());
-    rig.PressWithControl(pixie::Key::O);
-    CHECK(rig.Game().Message() == "Could not load the circuit: the file holds something else.");
+    pixie::SaveTextFile(pixie::WriteEntities(rig.world, rig.types, std::span(&gate, 1), R"({"kind": "template"})"),
+                        Saves() / "circuits" / "template.json");
+    CHECK(!LoadByMenu(rig, "broken") && !LoadByMenu(rig, "template") && rig.Game().Saves().empty());
     CHECK(Take(rig.world) == before);
 }
 
-// The save's meta names it a circuit and counts its pieces and wires.
+// The save's meta names it a circuit, whole, and counts its pieces and wires.
 TEST(TheSaveSaysWhatItHolds) {
     Forget();
     Rig rig;
     BuildDemo(rig);
-    rig.PressWithControl(pixie::Key::S);
-    const pixie::FragmentMeta meta = pixie::ReadFragmentMeta(ReadAll(SavePath()));
+    rig.Press(pixie::Key::Escape);
+    SaveAs(rig, "demo");
+    const pixie::FragmentMeta meta = pixie::ReadFragmentMeta(ReadAll(Saves() / "circuits" / "demo.json"));
     CHECK(meta.ok && meta.entityCount == 7);
-    CHECK(meta.meta.find(R"("kind":"circuit")") != std::string::npos);
+    CHECK(meta.meta.find(R"("kind":"circuit")") != std::string::npos && meta.meta.find(R"("whole":true)") != std::string::npos);
     CHECK(meta.meta.find(R"("pieces":4)") != std::string::npos && meta.meta.find(R"("wires":3)") != std::string::npos);
 }

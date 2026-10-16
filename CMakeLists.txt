@@ -36,6 +36,7 @@ inline constexpr const char* kGatesJson =
 pixie_game(LogicSandbox SOURCES
     src/Chips.cpp
     src/GateShapes.cpp
+    src/Library.cpp
     src/LogicSandboxProject.cpp
     src/Pieces.cpp
     src/Saves.cpp
@@ -52,6 +53,7 @@ enable_testing()
 add_executable(logic-tests
     tests/TestMain.cpp
     tests/GestureTests.cpp
+    tests/LibraryTests.cpp
     tests/LogicTests.cpp
     tests/AdderTests.cpp
     tests/SaveTests.cpp
@@ -61,7 +63,7 @@ add_executable(logic-tests
     tests/WiringTests.cpp
 )
 target_include_directories(logic-tests PRIVATE tests)
-target_link_libraries(logic-tests PRIVATE LogicSandbox-game)
+target_link_libraries(logic-tests PRIVATE LogicSandbox-game nlohmann_json::nlohmann_json)
 pixie_target_defaults(logic-tests)
 set_target_properties(logic-tests PROPERTIES FOLDER game)
 add_test(NAME logic-tests COMMAND logic-tests)

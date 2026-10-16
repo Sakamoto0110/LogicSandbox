@@ -135,8 +135,6 @@ TEST(CopyAndPasteMakeNewPiecesWiredAmongThemselves) {
 // Delete, Save, and Load on the toolbar do what Del, Ctrl + S, and Ctrl + O do; a click on the
 // toolbar never places the chosen piece.
 TEST(TheToolbarDoesWhatItsKeysDo) {
-    std::error_code error;
-    std::filesystem::remove(CircuitPath("LogicSandbox"), error);
     Rig rig;
     const pixie::Entity lamp = BuildDemo(rig);
     rig.Press(pixie::Key::Escape);
@@ -145,20 +143,29 @@ TEST(TheToolbarDoesWhatItsKeysDo) {
     ClickButton(rig, Action::Delete);
     CHECK(rig.Game().Message() == "Nothing is selected to delete." && Pieces(rig) == 4);
 
+    // Save asks for a name, and Esc gives up; Load opens the menu of saves, and a click elsewhere
+    // closes it.
     ClickButton(rig, Action::Save);
-    CHECK(rig.Game().Message() == "Circuit saved.");
+    CHECK(rig.Game().IsNaming());
+    rig.Press(pixie::Key::Escape);
+    CHECK(rig.Game().Message() == "Not saved.");
+    ClickButton(rig, Action::Load);
+    CHECK(rig.Game().IsLoadMenuOpen());
+    rig.Click(rig.Screen(pxPoint(600.0, 300.0)));
+    CHECK(!rig.Game().IsLoadMenuOpen() && Pieces(rig) == 4);
 
     rig.Click(rig.Screen(lamp.Get<pixie::Transform2D>().position));
     ClickButton(rig, Action::Delete);
     CHECK(!lamp.IsAlive() && Pieces(rig) == 3 && rig.WireCount() == 2);
 
-    ClickButton(rig, Action::Load);
-    CHECK(rig.Game().Message() == "Circuit loaded." && Pieces(rig) == 4 && rig.WireCount() == 3);
+    // New empties the circuit.
+    ClickButton(rig, Action::New);
+    CHECK(Pieces(rig) == 0 && rig.WireCount() == 0);
 
     // With a piece chosen, a click on a button, or between buttons, places nothing.
     rig.Press(pixie::Key::Num3);
     ClickButton(rig, Action::Copy);
     const pxRect copy = Sandbox::ButtonRect(Action::Copy);
     rig.Click(pxPoint(copy.x - 3.0, copy.y + 4.0));
-    CHECK(Pieces(rig) == 4 && rig.Game().Tool() == PieceKind::And);
+    CHECK(Pieces(rig) == 0 && rig.Game().Tool() == PieceKind::And);
 }

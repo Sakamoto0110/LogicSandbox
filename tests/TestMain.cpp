@@ -1,5 +1,6 @@
 #include "Adder.hpp"
 #include "Check.hpp"
+#include "Library.hpp"
 #include "Rig.hpp"
 
 #include "pixie/runtime/Scene.hpp"
@@ -34,7 +35,42 @@ void UseTestUserData() {
 // half adder, full adder, and 8-bit adder templates into the player's templates folder, copies them
 // to <folder>, and saves the 8-bit adder's demo, settled, as <scene>: how scenes/adder8.scene and
 // examples/templates/ are made.
+// Saves the circuit in `rig` whole as `name` in the player's saves, and copies its files to `copy`.
+bool SaveDemo(Rig& rig, std::string_view name, const std::filesystem::path& copy) {
+    const std::filesystem::path saves = SavesFolder("LogicSandbox");
+    const SaveReport report = SaveToLibrary(rig.world, rig.types, {}, name, saves);
+    std::printf("%s\n", report.message.c_str());
+    if (!report.ok) {
+        return false;
+    }
+    std::error_code error;
+    for (const char* folder : {"circuits", "bundles"}) {
+        std::filesystem::create_directories(copy / folder, error);
+        std::filesystem::copy(saves / folder, copy / folder,
+                              std::filesystem::copy_options::overwrite_existing | std::filesystem::copy_options::recursive, error);
+    }
+    return true;
+}
+
 int main(int argc, char** argv) {
+    // logic-tests --write-saves <folder>: stage 1's lamp and the 8-bit adder's demo, each saved whole,
+    // with the circuits inside, in the player's saves, and copied to <folder> (examples/saves).
+    if (argc == 3 && std::string_view(argv[1]) == "--write-saves") {
+        const std::filesystem::path templates = TemplatesFolder("LogicSandbox");
+        if (templates.empty() || !adder::BuildAll(templates)) {
+            std::fprintf(stderr, "the adder's templates could not be built\n");
+            return 1;
+        }
+        Rig lamp;
+        BuildDemo(lamp);
+        Rig eight;
+        adder::Demo demo = adder::BuildDemo8(eight, templates);
+        if (adder::Settle(eight, [&] { return adder::Read(demo); }) != 155) {
+            std::fprintf(stderr, "the demo does not add 100 + 55\n");
+            return 1;
+        }
+        return SaveDemo(lamp, "lamp demo", argv[2]) && SaveDemo(eight, "adder 8 demo", argv[2]) ? 0 : 1;
+    }
     if (argc == 4 && std::string_view(argv[1]) == "--write-adder") {
         const std::filesystem::path templates = TemplatesFolder("LogicSandbox");
         if (templates.empty() || !adder::BuildAll(templates)) {

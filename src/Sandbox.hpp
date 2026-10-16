@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Library.hpp"
 #include "Pieces.hpp"
 #include "Saves.hpp"
 
@@ -36,18 +37,20 @@ struct BendRef {
 };
 
 // What the toolbar's buttons do, left to right, and then placing a template, which no button does.
-enum class Action { Delete, Copy, Paste, Template, Explode, Save, Load, Place };
+enum class Action { Delete, Copy, Paste, Template, Explode, New, Save, Load, Place };
 // The toolbar's buttons: every action before Place.
-inline constexpr int kActionCount = 7;
+inline constexpr int kActionCount = 8;
 
 // What the player asks of the project, which owns the component types that saving, loading, copying,
 // pasting, and making and placing templates need. `at` is where Ctrl + V pastes or a template goes, in
-// world units; the Paste button gives none. `name` is a new template's; `file` the template to place.
+// world units; the Paste button gives none. `name` is a new template's or a save's; `file` the
+// template to place; `save` the saved circuit to load (at `at`, when it is a part).
 struct Command {
     Action action = Action::Save;
     std::optional<pxPoint> at;
     std::string name;
     std::filesystem::path file;
+    std::optional<SaveInfo> save;
 };
 
 // What the hotbar shows: the pieces, or the player's templates (Tab switches).
@@ -112,6 +115,13 @@ public:
     const std::vector<TemplateInfo>& Templates() const { return templates_; }
     void SetTemplates(std::vector<TemplateInfo> templates);
     bool TakeTemplatesWanted();
+    // The player's saved circuits, as the project last read them, for the Load menu; and whether the
+    // Sandbox wants them read again (the menu was just opened), once.
+    const std::vector<SaveInfo>& Saves() const { return saves_; }
+    void SetSaves(std::vector<SaveInfo> saves) { saves_ = std::move(saves); }
+    bool TakeSavesWanted();
+    // Whether the open menu is the Load menu's saves rather than the templates.
+    bool IsLoadMenuOpen() const { return menuOpen_ && loadMenu_; }
     Page CurrentPage() const { return page_; }
     bool IsMenuOpen() const { return menuOpen_; }
     // The chosen template, by its place in Templates(), when one is.
@@ -196,6 +206,17 @@ private:
     bool templatesWanted_ = false;
     std::optional<std::size_t> templateTool_;
     bool menuOpen_ = false;
+    // The open menu lists the saves (Load), not the templates.
+    bool loadMenu_ = false;
+    std::vector<SaveInfo> saves_;
+    bool savesWanted_ = false;
+    // Where a part loads: the middle of the view when the Load menu opened, in world units.
+    pxPoint loadAt_;
+    // The middle of the view, in world units, as of the last Update.
+    pxPoint viewMiddle_;
+    // The name being typed is a save's, not a template's; the last save's name comes back.
+    bool namingSave_ = false;
+    std::string lastSave_;
     // Pieces and wires.
     std::vector<entt::entity> selection_;
     std::optional<BendRef> bend_;

@@ -1,6 +1,7 @@
 #include "LogicSandboxProject.hpp"
 
 #include "Chips.hpp"
+#include "Library.hpp"
 #include "Pieces.hpp"
 #include "Saves.hpp"
 #include "Signals.hpp"
@@ -58,6 +59,9 @@ void LogicSandboxProject::BeforeStep(pixie::World& world, pixie::Camera2D& camer
     if (sandbox_.TakeTemplatesWanted()) {
         sandbox_.SetTemplates(ListTemplates(TemplatesFolder(Name())));
     }
+    if (sandbox_.TakeSavesWanted()) {
+        sandbox_.SetSaves(ListSaves(SavesFolder(Name())));
+    }
     if (const std::optional<Command> command = sandbox_.TakeCommand()) {
         Run(world, *command);
     }
@@ -67,13 +71,26 @@ void LogicSandboxProject::Run(pixie::World& world, const Command& command) {
     switch (command.action) {
     case Action::Delete:
         break;
+    case Action::New:
+        ClearCircuit(world);
+        PrepareCircuit(world);
+        sandbox_.Say(world, "A new, empty circuit.");
+        break;
     case Action::Save:
-        sandbox_.Say(world, SaveCircuit(world, types_, CircuitPath(Name())).message);
+        sandbox_.Say(world, SaveToLibrary(world, types_, sandbox_.Selection(world), command.name, SavesFolder(Name())).message);
+        sandbox_.SetSaves(ListSaves(SavesFolder(Name())));
         break;
     case Action::Load: {
-        const SaveReport report = LoadCircuit(world, types_, CircuitPath(Name()));
+        if (!command.save) {
+            break;
+        }
+        std::vector<pixie::Entity> added;
+        const SaveReport report = LoadFromLibrary(world, types_, *command.save, command.at.value_or(pxPoint(0.0, 0.0)), added);
         if (report.ok) {
             PrepareCircuit(world);
+            if (!command.save->whole) {
+                sandbox_.SelectOnly(added);
+            }
         }
         sandbox_.Say(world, report.message);
         break;

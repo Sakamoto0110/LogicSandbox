@@ -143,16 +143,24 @@ TEST(AnExplodedChipKeepsWorking) {
 TEST(ChipsSaveLoadAndCopyWhole) {
     CHECK(Fresh());
     std::error_code error;
-    std::filesystem::remove(CircuitPath("LogicSandbox"), error);
+    const std::filesystem::path saves = SavesFolder("LogicSandbox");
+    std::filesystem::remove_all(saves, error);
     Rig rig;
     Bench bench = MakeBench(rig, adder::kFull);
     int entities = 0;
     rig.world.Each<const Piece>([&](pixie::Entity, const Piece&) { ++entities; });
-    rig.PressWithControl(pixie::Key::S);
-    rig.Press(pixie::Key::Escape);
+    CHECK(SaveToLibrary(rig.world, rig.types, {}, "bench", saves).ok);
     RemovePiece(rig.world, bench.chip);
+    // Loaded from the Load menu: the whole circuit, in place of what is on screen.
     rig.PressWithControl(pixie::Key::O);
-    CHECK(rig.Game().Message() == "Circuit loaded.");
+    const std::vector<SaveInfo> listed = rig.Game().Saves();
+    for (std::size_t i = 0; i < listed.size(); ++i) {
+        if (listed[i].name == "bench" && !listed[i].bundle) {
+            const pxRect r = Sandbox::MenuRowRect(static_cast<int>(i));
+            rig.Click(pxPoint(r.x + 8.0, r.y + 8.0));
+        }
+    }
+    CHECK(rig.Game().Message() == "Loaded \"bench\".");
     int loaded = 0;
     pixie::Entity chip;
     rig.world.Each<const Piece>([&](pixie::Entity e, const Piece& p) {
