@@ -3,8 +3,8 @@
 **Task:** PIXIE-TASK-149, under PIXIE-TODO-033 (the logic sandbox, stage 1.5), in PixieEngine's
 `TASKLIST.md` and `TODO.md`.
 
-**Status:** planned, not started (2026-10-16). Written against PixieEngine `f425cb6` and this
-repository's `069df17`.
+**Status:** planned, not started (2026-10-16), with the owner's decisions below. Written against
+PixieEngine `f425cb6` and this repository's `069df17`.
 
 **Scope:** the whole circuit saved and loaded with Ctrl + S and Ctrl + O in the game's
 `UserDataFolder`, with tests. Templates (PIXIE-TASK-150) and the hotbar's Templates page
@@ -86,18 +86,28 @@ with Ctrl held.
 2. `Saves`, with the project's `ComponentTypes`.
 3. Ctrl + S and Ctrl + O in the project, and the messages.
 4. The `Rig` helper, `PIXIE_USER_DATA` in `TestMain`, and `SaveTests`.
-5. README: the two keys in the Play table, `Saves` in the list of `src/`, and where the file goes.
+5. README: the two keys in the Play table, `Saves` in the list of `src/`, where the file goes, and
+   that Ctrl + S in the editor's viewport also saves the scene (decision 2).
 6. Build Debug and Release with zero warnings; `ctest` in both; play it and press Ctrl + S and
    Ctrl + O once (whether it feels right is for the owner to say).
 7. Commit in this repository as `(feat)`. In PixieEngine, PIXIE-TASK-149 becomes done in
    `TASKLIST.md`, as `(docs)`, citing this repository's commit. No push without the owner's yes.
 
-## Open questions for the owner
+## Decisions
 
-1. **One save or several?** The plan keeps one, `circuit.json`. Several would need names and a list,
-   which is closer to the Templates page of PIXIE-TASK-151.
-2. **The editor.** The editor saves the project's scene on Ctrl + S (`EditorWindow.cs`). If its
-   viewport passes keys to the game in play, Ctrl + S there would do both: save the scene and the
-   player's circuit. That is to be checked while building it; if both happen, the owner chooses.
-3. **Without asking.** Ctrl + O replaces the circuit, and Ctrl + S overwrites the save, without
-   asking first. The proposal asks for no confirmation; a confirmation would be a change of scope.
+The owner settled the plan's three open questions on 2026-10-16:
+
+1. **One save.** One file, `circuit.json`. The accepted scope saves "the whole circuit"; several
+   saves would need names and a list, a change of scope, and the templates of PIXIE-TASK-150 and
+   PIXIE-TASK-151 bring named sets in a list anyway, which several saves could reuse later.
+2. **Ctrl + S in the editor does both, and the README says so.** The editor saves the project's
+   scene on Ctrl + S whatever has focus (`EditorWindow.cs`, at PixieEngine `e9a2c9f`), and its
+   viewport passes keys to the game while it has focus (`ViewportPanel.cs`). So Ctrl + S with the
+   game in the editor's viewport saves both the scene (`scenes/main.scene`) and the player's circuit
+   (`circuit.json`): different files, so nothing is lost, and the game cannot tell it is in the
+   editor. Leaving Ctrl + S to the game would be a change to the editor, recorded first as a proposal
+   in PixieEngine, and only if the double save gets in the way. The README's Play section notes it.
+3. **No confirmation.** Ctrl + O replaces the circuit, and Ctrl + S overwrites the save, without
+   asking: the proposal asks for none, and the game has no dialog. The messages say what happened.
+   Keeping a copy of the previous save before overwriting is out of scope, for later if a circuit is
+   lost by accident.
