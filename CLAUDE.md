@@ -29,6 +29,8 @@ When `cmake` and `ctest` are not on `PATH`, they are Visual Studio's, in
 `bin/Release/logic-tests --write-scene scenes/main.scene` makes stage 1's scene again with the tests'
 gestures; `bin/Release/logic-tests --write-adder scenes/adder8.scene examples/templates` makes the
 start scene, the 8-bit adder, and its templates (also into the player's templates folder).
+`bin/Release/logic-shot . <out.png> --zoom <z> --center <x>,<y>` renders the project at a zoom and a
+center into a PNG, to look at the game without computer use.
 `assets/` holds copies from the shared resources (`vdr cp`), never edited here, and is committed so
 a clone builds without the store. `build/` and `bin/` are made by the build.
 

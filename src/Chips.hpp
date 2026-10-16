@@ -43,8 +43,14 @@ struct Chip {
     double contentScale = 1.0;
 };
 
-// A chip opens when its body is at least this many view pixels tall.
+// A chip opens when its body is at least this many view pixels tall and its content is drawn at
+// least this large (a piece inside at 0.3 of its size or more), so a box shows only its name and pins
+// until the zoom makes what is inside it readable.
 inline constexpr double kChipOpenPixels = 160.0;
+inline constexpr double kChipOpenContentScale = 0.3;
+
+// Whether `chip` is open on screen at `zoom`: its content shows through its box.
+bool ChipOpen(pixie::Entity chip, double zoom);
 
 // Describes Inside and Chip for tools and scenes.
 void DescribeChips(pixie::ComponentTypes& types);

@@ -55,11 +55,7 @@ void Place(pixie::World& world, const std::unordered_map<entt::entity, std::vect
         return;
     }
     const pixie::Transform2D content = ContentTransform(chip);
-    bool open = false;
-    if (shown && camera != nullptr) {
-        const pxVec2 half = BoxHalfSize(chip.Get<Piece>());
-        open = 2.0 * half.y * std::abs(chip.Get<pixie::Transform2D>().scale.y) * camera->Zoom() >= kChipOpenPixels;
-    }
+    const bool open = shown && camera != nullptr && ChipOpen(chip, camera->Zoom());
     for (const entt::entity id : found->second) {
         pixie::Entity entity = world.Wrap(id);
         auto& inside = entity.Get<Inside>();
@@ -142,6 +138,17 @@ entt::entity ChipOf(pixie::World& world, entt::entity entity) {
 
 bool IsInside(pixie::World& world, entt::entity entity) {
     return world.Registry().valid(entity) && world.Registry().all_of<Inside>(entity);
+}
+
+bool ChipOpen(pixie::Entity chip, double zoom) {
+    const auto* piece = chip.TryGet<Piece>();
+    const auto* transform = chip.TryGet<pixie::Transform2D>();
+    if (piece == nullptr || transform == nullptr || piece->kind != PieceKind::Chip) {
+        return false;
+    }
+    const double size = std::abs(transform->scale.y) * zoom;
+    const double content = chip.Has<Chip>() ? chip.Get<Chip>().contentScale : 1.0;
+    return 2.0 * BoxHalfSize(*piece).y * size >= kChipOpenPixels && content * size >= kChipOpenContentScale;
 }
 
 ChipPorts PortsOf(pixie::World& world, pixie::Entity chip) {

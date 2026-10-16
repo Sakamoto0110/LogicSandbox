@@ -945,8 +945,7 @@ void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, con
             const bool high = OutputOf(entity);
             switch (piece.kind) {
             case PieceKind::Chip: {
-                const bool open = 2.0 * half.y * size * camera.Zoom() >= kChipOpenPixels;
-                body.color = open ? pxColorRgba(26, 31, 46, 70) : pxColorRgba(26, 31, 46, 255);
+                body.color = ChipOpen(entity, camera.Zoom()) ? pxColorRgba(26, 31, 46, 70) : pxColorRgba(26, 31, 46, 255);
                 break;
             }
             case PieceKind::Clock:
@@ -964,6 +963,75 @@ void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, con
             if (piece.kind == PieceKind::Clock) {
                 Disc(shapes, pixie::ShapeKind::Circle, transform.position, 8.0 * size, high ? kHigh : kLow);
             }
+        });
+
+    // An open chip's pins reach the ports inside it: a line from each input pin to its port's left
+    // side, and from each output port's right side to its pin, in the color of the signal it carries,
+    // so a pin shows where it goes in. Each runs along its pin's row, past the pin's label, turns,
+    // and runs along its port's row. The turns are fanned out so no two lines cross: pins and ports
+    // are in the same order top to bottom, so the lines that go down turn the nearer the edge the
+    // lower they start, and those that go up the farther.
+    struct Link {
+        pxPoint pin;
+        pxPoint port;
+        pxColorRgba color;
+    };
+    const auto fan = [&](const std::vector<Link>& links, double room, double margin, double width, bool upright) {
+        int downs = 0;
+        int ups = 0;
+        for (const Link& link : links) {
+            (link.port.y > link.pin.y ? downs : ups) += 1;
+        }
+        int down = 0;
+        int up = 0;
+        for (const Link& link : links) {
+            if (!upright) {
+                Line(shapes, link.pin, link.port, width, link.color);
+                continue;
+            }
+            // From the edge, past the labels (0), to beside the port (1).
+            const double u = link.port.y > link.pin.y ? static_cast<double>(downs - down++) / (downs + 1)
+                                                      : static_cast<double>(++up) / (ups + 1);
+            const double direction = link.port.x > link.pin.x ? 1.0 : -1.0;
+            // A port close to the edge leaves less room for the label than it takes.
+            const double from = link.pin.x + direction * std::min(room, 0.5 * std::abs(link.port.x - link.pin.x));
+            const double to = link.port.x - direction * margin;
+            const double x = from + (to - from) * u;
+            Line(shapes, link.pin, pxPoint(x, link.pin.y), width, link.color);
+            Line(shapes, pxPoint(x, link.pin.y), pxPoint(x, link.port.y), width, link.color);
+            Line(shapes, pxPoint(x, link.port.y), link.port, width, link.color);
+        }
+    };
+    world.Each<const Piece, const pixie::Transform2D>(
+        [&](pixie::Entity entity, const Piece& piece, const pixie::Transform2D& transform) {
+            if (piece.kind != PieceKind::Chip || !Shown(entity) || !ChipOpen(entity, camera.Zoom())) {
+                return;
+            }
+            const PieceGeometry geometry = GeometryOf(piece, transform);
+            const ChipPorts ports = PortsOf(world, entity);
+            const std::vector<bool> inputs = InputsOf(world, entity);
+            const double inner = std::abs(ContentTransform(entity).scale.x);
+            const double width = std::max(2.0 * inner, 1.5 * pixel);
+            const bool upright = std::abs(std::remainder(transform.rotation, 2.0 * std::numbers::pi)) < 1e-6;
+            std::vector<Link> in;
+            for (std::size_t i = 0; i < geometry.inputs.size() && i < ports.inputs.size(); ++i) {
+                if (ports.inputs[i]) {
+                    const PieceGeometry port = GeometryOf(ports.inputs[i].Get<Piece>(), ports.inputs[i].Get<pixie::Transform2D>());
+                    const bool high = i < inputs.size() && inputs[i];
+                    in.push_back({geometry.inputs[i].base, pxPoint::Lerp(port.body[0], port.body[3], 0.5), high ? kHigh : kLow});
+                }
+            }
+            std::vector<Link> out;
+            for (std::size_t i = 0; i < geometry.outputs.size() && i < ports.outputs.size(); ++i) {
+                if (ports.outputs[i]) {
+                    const PieceGeometry port = GeometryOf(ports.outputs[i].Get<Piece>(), ports.outputs[i].Get<pixie::Transform2D>());
+                    out.push_back({geometry.outputs[i].base, pxPoint::Lerp(port.body[1], port.body[2], 0.5),
+                                   OutputOf(entity, i) ? kHigh : kLow});
+                }
+            }
+            // The pins' labels take about 36 view pixels beside the edge.
+            fan(in, 36.0 * pixel, 6.0 * inner, width, upright);
+            fan(out, 36.0 * pixel, 6.0 * inner, width, upright);
         });
 
     // What has arrived at every input, read once for the frame.
@@ -1108,7 +1176,7 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
             const std::string name = entity.Has<Chip>() ? entity.Get<Chip>().name : piece.label;
             const pxVec2 size = screen.MeasureText(name, nameStyle);
             // Inside the top of a closed chip, above an open one.
-            const double y = height >= kChipOpenPixels ? center.y - height * 0.5 - size.y - 4.0 : center.y - height * 0.5 + 4.0;
+            const double y = ChipOpen(entity, zoom) ? center.y - height * 0.5 - size.y - 4.0 : center.y - height * 0.5 + 4.0;
             screen.Text(name, pxPoint(center.x - size.x * 0.5, y), nameStyle);
             if (kPinPitch * scale * zoom < 12.0) {
                 return;

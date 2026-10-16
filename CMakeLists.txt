@@ -65,3 +65,11 @@ target_link_libraries(logic-tests PRIVATE LogicSandbox-game)
 pixie_target_defaults(logic-tests)
 set_target_properties(logic-tests PROPERTIES FOLDER game)
 add_test(NAME logic-tests COMMAND logic-tests)
+
+# logic-shot: a picture of the project at a chosen zoom and center, rendered in a hidden window, to
+# look at the game without anyone at the computer (see tools/Shot.cpp).
+add_executable(logic-shot tools/Shot.cpp)
+target_link_libraries(logic-shot PRIVATE LogicSandbox-game glfw)
+target_compile_definitions(logic-shot PRIVATE GLFW_INCLUDE_NONE)
+pixie_target_defaults(logic-shot)
+set_target_properties(logic-shot PROPERTIES FOLDER game)

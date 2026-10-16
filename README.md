@@ -26,7 +26,7 @@ start scene.
 | L | Types the label of the one selected piece (as a template's name); Enter sets it |
 | X | Takes the selected chips apart into loose pieces |
 | Del | Removes the selected bend, and the wire routes again through the others; without one, the selected wires and pieces, with the pieces' wires |
-| Middle drag, wheel | Pans, and zooms around the cursor; a chip opens once it is 160 pixels tall on screen |
+| Middle drag, wheel | Pans, and zooms around the cursor; a chip opens once what is inside it is drawn at 0.3 of its size |
 | Ctrl + C | Copies the selected pieces and the wires between them |
 | Ctrl + V | Pastes the copy around the cursor, with new pieces, selected |
 | Tab | Switches the hotbar between the pieces and the templates |
@@ -66,8 +66,11 @@ input has no typed text yet.
 A placed template is a **chip**: a box with its name, its inputs on the left and its outputs on the
 right, top to bottom as its ports lie, labelled by their labels. Its circuit runs inside it: a signal
 into a pin reaches the port behind it, and a port's change comes out of its pin. Zoomed out, a chip
-is closed; once its box is 160 pixels tall on screen it opens, and its gates and wires show inside it
-at its scale, still running, chips inside chips opening the same way. A chip is read-only: X takes it
+is closed and shows only its name and its pins' labels; it opens once its box is 160 pixels tall on
+screen and what is inside it is drawn at 0.3 of its size or more (the 8-bit adder at a zoom of about
+2.5), and its gates and wires show inside it at its scale, still running, chips inside chips opening
+the same way. An open chip draws a line from each pin to its port inside, in the signal's color,
+along the pin's row and then the port's, the turns fanned out so no two lines cross. A chip is read-only: X takes it
 apart into its loose pieces at full size, its outside wires on its ports (a source or a lamp that was
 a pin becomes an In or Out port). Saving, copying, deleting, and making templates take a chip with
 everything inside it.
@@ -136,6 +139,11 @@ ctest --test-dir build -C Release
 The player takes the engine's options (`--quit-after`, `--screenshot`, `--ups`, ...). `build/` and
 `bin/` are made by the build.
 
+`bin/Release/logic-shot . <out.png> [--zoom z] [--center x,y] [--seconds s] [--size WxH]` saves a
+picture of the project as the player draws it after playing a few seconds, at any zoom and center,
+rendered in a hidden window: a way to look at the game, such as an open chip, without anyone at the
+computer.
+
 Last built and tested against PixieEngine `dc758e3` (which adds `visible` to drawables).
 
 ## What only real input can check
@@ -153,5 +161,6 @@ found two of its fixes. These still need a person:
 - whether 6 view pixels around a wire is easy to hit, and whether a selected wire, its bends, and the
   selected bend read clearly;
 - the signal's pace (240 units per second) and the look of a front running down a wire;
-- the zoom at which a chip opens (160 pixels), and how its content and labels read at each depth;
+- the zoom at which a chip opens (its content at 0.3 of its size), and how its content, labels, and
+  the lines from its pins to its ports read at each depth;
 - whether ports' labels inside their boxes, and chips' pin labels, are readable when small.
