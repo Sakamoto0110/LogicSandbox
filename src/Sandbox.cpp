@@ -89,13 +89,15 @@ bool OverHotbar(pxPoint cursor) {
     return cursor.x <= last.x + last.width + kHotbarMargin && cursor.y <= last.y + last.height + kHotbarMargin;
 }
 
-constexpr std::array<Action, kActionCount> kActions = {Action::Delete, Action::Copy, Action::Paste, Action::Save, Action::Load};
+constexpr std::array<Action, kActionCount> kActions = {Action::Delete, Action::Copy, Action::Paste, Action::Template, Action::Save,
+                                                       Action::Load};
 
 std::string_view ActionName(Action action) {
     switch (action) {
     case Action::Delete: return "Delete";
     case Action::Copy: return "Copy";
     case Action::Paste: return "Paste";
+    case Action::Template: return "Template";
     case Action::Save: return "Save";
     case Action::Load: return "Load";
     }
@@ -108,6 +110,7 @@ std::string_view ActionHint(Action action) {
     case Action::Delete: return "Del: the selected bend, or the selected wires and pieces";
     case Action::Copy: return "Ctrl + C: the selected pieces and the wires between them";
     case Action::Paste: return "Ctrl + V pastes at the cursor; the button, beside the copy";
+    case Action::Template: return "T: the selected pieces as a template, under a name you type";
     case Action::Save: return "Ctrl + S: the whole circuit, replacing the last save";
     case Action::Load: return "Ctrl + O: the saved circuit, in place of this one";
     }
@@ -137,7 +140,7 @@ pxRect Sandbox::SlotRect(int index) {
 }
 
 pxRect Sandbox::ButtonRect(Action action) {
-    constexpr double kButtonWidth = 64.0;
+    constexpr double kButtonWidth = 72.0;
     constexpr double kButtonHeight = 28.0;
     const double left = kHotbarMargin + kSlot + 24.0;
     return pxRect(left + static_cast<int>(action) * (kButtonWidth + kSlotGap), kHotbarMargin, kButtonWidth, kButtonHeight);
@@ -158,7 +161,55 @@ void Sandbox::Reset() {
     boxing_ = false;
     boxBase_.clear();
     command_.reset();
+    naming_.reset();
     message_.clear();
+}
+
+const std::string& Sandbox::TypedName() const {
+    static const std::string none;
+    return naming_ ? *naming_ : none;
+}
+
+void Sandbox::TypeName(pixie::World& world, const pixie::Input& input) {
+    if (input.WasPressed(pixie::Key::Escape)) {
+        naming_.reset();
+        Say(world, "No template made.");
+        return;
+    }
+    if (input.WasPressed(pixie::Key::Enter) || input.WasPressed(pixie::Key::KeypadEnter)) {
+        if (naming_->empty()) {
+            Say(world, "Type the template's name first.");
+            return;
+        }
+        command_ = Command{Action::Template, std::nullopt, *naming_};
+        naming_.reset();
+        return;
+    }
+    if (input.WasPressed(pixie::Key::Backspace) && !naming_->empty()) {
+        naming_->pop_back();
+    }
+    const bool shift = input.IsDown(pixie::Key::LeftShift) || input.IsDown(pixie::Key::RightShift);
+    const auto type = [&](char c) {
+        if (naming_->size() < kNameLength) {
+            naming_->push_back(c);
+        }
+    };
+    for (int key = static_cast<int>(pixie::Key::A); key <= static_cast<int>(pixie::Key::Z); ++key) {
+        if (input.WasPressed(static_cast<pixie::Key>(key))) {
+            type(static_cast<char>(shift ? key : key - 'A' + 'a'));
+        }
+    }
+    for (int key = static_cast<int>(pixie::Key::Num0); key <= static_cast<int>(pixie::Key::Num9); ++key) {
+        if (input.WasPressed(static_cast<pixie::Key>(key))) {
+            type(static_cast<char>(key));
+        }
+    }
+    if (input.WasPressed(pixie::Key::Space)) {
+        type(' ');
+    }
+    if (input.WasPressed(pixie::Key::Minus)) {
+        type('-');
+    }
 }
 
 std::optional<Command> Sandbox::TakeCommand() {
@@ -373,6 +424,9 @@ void Sandbox::Update(pixie::World& world, const pixie::Camera2D& camera, const p
         CancelWiring();
     }
     Keys(world, camera, input);
+    if (naming_) {
+        return;
+    }
     // A right click cancels the wire being drawn, else puts the chosen piece down, else removes the wire
     // into the input under the cursor.
     if (input.WasPressed(pixie::MouseButton::Right)) {
@@ -398,7 +452,8 @@ void Sandbox::Update(pixie::World& world, const pixie::Camera2D& camera, const p
 bool Sandbox::Enabled(pixie::World& world, Action action) const {
     switch (action) {
     case Action::Delete: return SelectedBend() || !Selection(world).empty() || !SelectedWires(world).empty();
-    case Action::Copy: return !Selection(world).empty();
+    case Action::Copy:
+    case Action::Template: return !Selection(world).empty();
     case Action::Paste: return !clipboard_.empty();
     case Action::Save:
     case Action::Load: return true;
@@ -415,7 +470,15 @@ void Sandbox::Act(pixie::World& world, Action action, std::optional<pxPoint> at)
         }
         return;
     }
-    command_ = Command{action, at};
+    if (action == Action::Template) {
+        if (Enabled(world, action)) {
+            naming_ = std::string();
+        } else {
+            Say(world, "Select pieces to make a template first.");
+        }
+        return;
+    }
+    command_ = Command{action, at, {}};
 }
 
 void Sandbox::DeleteSelection(pixie::World& world) {
@@ -456,6 +519,11 @@ void Sandbox::FinishBox(pixie::World& world, const pixie::Camera2D& camera, pxPo
 }
 
 void Sandbox::Keys(pixie::World& world, const pixie::Camera2D& camera, const pixie::Input& input) {
+    // While a template's name is typed, the keys are its letters.
+    if (naming_) {
+        TypeName(world, input);
+        return;
+    }
     // Ctrl + S saves and Ctrl + O loads, even while a wire is being drawn.
     const bool control = input.IsDown(pixie::Key::LeftControl) || input.IsDown(pixie::Key::RightControl);
     if (control && input.WasPressed(pixie::Key::S)) {
@@ -500,6 +568,9 @@ void Sandbox::Keys(pixie::World& world, const pixie::Camera2D& camera, const pix
     if (input.WasPressed(pixie::Key::Delete)) {
         DeleteSelection(world);
         return;
+    }
+    if (!control && input.WasPressed(pixie::Key::T)) {
+        Act(world, Action::Template, std::nullopt);
     }
     if (control && input.WasPressed(pixie::Key::C)) {
         Act(world, Action::Copy, std::nullopt);
@@ -835,6 +906,20 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
 
     // A message, then the keys, along the bottom.
     const pxVec2 view = screen.Size();
+
+    // The template's name being typed, in the middle of the view.
+    if (naming_) {
+        const pixie::TextStyle style{kFont, 16.0, pxColorRgba(236, 238, 245)};
+        const std::string line = "Template name: " + *naming_ + "_";
+        const std::string_view hint = "letters, digits, spaces, -  ·  Enter saves  ·  Esc cancels";
+        const pxVec2 size = screen.MeasureText(line, style);
+        const pxVec2 hintSize = screen.MeasureText(hint, small);
+        const double width = std::max({size.x, hintSize.x, 320.0}) + 32.0;
+        const pxPoint at((view.x - width) * 0.5, view.y * 0.5 - 40.0);
+        screen.Rect(at, pxVec2(width, size.y + hintSize.y + 40.0), kPanel);
+        screen.Text(line, pxPoint(at.x + 16.0, at.y + 14.0), style);
+        screen.Text(hint, pxPoint(at.x + 16.0, at.y + 24.0 + size.y), small);
+    }
     if (!message_.empty()) {
         const pixie::TextStyle style{kFont, 16.0, pxColorRgba(255, 236, 170)};
         const pxVec2 size = screen.MeasureText(message_, style);
@@ -848,7 +933,7 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
                     small);
     } else {
         screen.Text("1-9 or the bar: a piece, click to place  ·  click a dot, then a ring: a wire  ·  click a source to switch it  ·  "
-                    "R turn  ·  F mirror  ·  +/- inputs  ·  Ctrl+S save  ·  Ctrl+O load",
+                    "R turn  ·  F mirror  ·  +/- inputs  ·  T template  ·  Ctrl+S save  ·  Ctrl+O load",
                     pxPoint(helpX, view.y - 44.0), small);
         screen.Text("drag on empty space: box  ·  click a wire, then one of its bends  ·  Del remove  ·  Ctrl+C / Ctrl+V copy, paste  ·  "
                     "right click a wired ring: unwire",

@@ -71,6 +71,9 @@ void LogicSandboxProject::Run(pixie::World& world, const Command& command) {
         sandbox_.Say(world, report.message);
         break;
     }
+    case Action::Template:
+        sandbox_.Say(world, SaveTemplate(world, types_, sandbox_.Selection(world), command.name, TemplatesFolder(Name())).message);
+        break;
     case Action::Copy: {
         const std::vector<pixie::Entity> pieces = sandbox_.Selection(world);
         if (pieces.empty()) {

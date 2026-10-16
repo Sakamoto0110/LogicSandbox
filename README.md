@@ -24,6 +24,7 @@ stage 1.5 adds saves (done) and templates (next).
 | Middle drag, wheel | Pans, and zooms around the cursor |
 | Ctrl + C | Copies the selected pieces and the wires between them |
 | Ctrl + V | Pastes the copy around the cursor, with new pieces, selected |
+| T | Makes the selected pieces a template: type its name (letters, digits, spaces, -), Enter saves, Esc gives up |
 | Ctrl + S | Saves the circuit, replacing the last save |
 | Ctrl + O | Replaces the circuit with the saved one; signals start dark and run again |
 
@@ -36,10 +37,16 @@ A change of an output runs down its wires at 240 units per second, drawn as the 
 changing from its start; a piece evaluates one step after a change reaches it, so a loop oscillates
 at a pace you can watch. When a lamp lights, the game says so, and the sandbox goes on.
 
-The toolbar along the top, beside the hotbar, has Delete, Copy, Paste, Save, and Load, which do
-what Del, Ctrl + C, Ctrl + V, Ctrl + S, and Ctrl + O do, except that the Paste button pastes 32 units
+The toolbar along the top, beside the hotbar, has Delete, Copy, Paste, Template, Save, and Load,
+which do what Del, Ctrl + C, Ctrl + V, T, Ctrl + S, and Ctrl + O do, except that the Paste button pastes 32 units
 aside from the copy, further at each paste. A button with nothing to act on is dimmed, and a hovered
 one names its key. The copy stays in the game, not in the system's clipboard.
+
+A template is a part of a circuit kept under a name, in `templates/<name>.json` in the game's folder
+of player files; one of the same name is replaced. Its meta holds the name, its inputs (input pins
+not fed from inside it), its outputs (output pins that feed nothing inside it), and its pieces and
+wires. Placing templates from the hotbar comes next (PIXIE-TASK-151). The name is typed from the
+keys as on a US layout, without accents: the engine's input has no typed text yet.
 
 The circuit has one save, `circuit.json` in the game's folder of player files
 (`%APPDATA%\LogicSandbox\` on Windows). Ctrl + S and Ctrl + O ask nothing first; the message says
@@ -63,8 +70,8 @@ different files, so nothing is lost.
   - `Wires`: routes (horizontal and vertical runs through the bends, rounded by the engine's
     `Path`), the wiring rules, moving wires with their pieces, and removing wires and bends.
   - `Saves`: the player's save of the circuit, every piece and wire as a set of entities with the
-    meta `{"kind": "circuit", "pieces": N, "wires": M}`, and copy and paste in the same form,
-    pasted under new scene IDs.
+    meta `{"kind": "circuit", "pieces": N, "wires": M}`, copy and paste in the same form, pasted
+    under new scene IDs, and templates (`CountPins`, `SaveTemplate`, `ListTemplates`, `PlaceTemplate`).
   - `Signals`: one step of the circuit, which does not depend on the order entities are visited in.
   - `Sandbox`: the player's gestures, the pins, the selection and its box, the wire being drawn, the
     bar, the toolbar, and the messages.

@@ -34,14 +34,16 @@ struct BendRef {
 };
 
 // What the toolbar's buttons do, left to right.
-enum class Action { Delete, Copy, Paste, Save, Load };
-inline constexpr int kActionCount = 5;
+enum class Action { Delete, Copy, Paste, Template, Save, Load };
+inline constexpr int kActionCount = 6;
 
 // What the player asks of the project, which owns the component types that saving, loading, copying,
-// and pasting need. `at` is where Ctrl + V pastes, in world units; the Paste button gives none.
+// pasting, and making templates need. `at` is where Ctrl + V pastes, in world units; the Paste button
+// gives none. `name` is a new template's.
 struct Command {
     Action action = Action::Save;
     std::optional<pxPoint> at;
+    std::string name;
 };
 
 // What the player does with the circuit: the hotbar, the toolbar, placing pieces, selecting them (by
@@ -84,6 +86,12 @@ public:
     // Selects exactly `entities`, as after a paste.
     void SelectOnly(std::span<const pixie::Entity> entities);
     // The copied pieces and wires, as WriteEntities wrote them; empty before the first copy.
+    // While the player types a new template's name: what is typed so far.
+    bool IsNaming() const { return naming_.has_value(); }
+    const std::string& TypedName() const;
+    // The longest name a template takes.
+    static constexpr std::size_t kNameLength = 32;
+
     const std::string& Clipboard() const { return clipboard_; }
     void SetClipboard(std::string text) { clipboard_ = std::move(text); }
 
@@ -123,6 +131,10 @@ private:
     bool Enabled(pixie::World& world, Action action) const;
     // Removes the selected bend alone; without one, the selected wires and pieces.
     void DeleteSelection(pixie::World& world);
+    // Types a template's name from the keys: letters (Shift for capitals), digits, space, and -;
+    // Backspace erases, Enter makes the template, Esc gives up. The engine's input has no typed text,
+    // so the keys stand for the characters of a US layout.
+    void TypeName(pixie::World& world, const pixie::Input& input);
     // Selects what the box from boxStart_ to `cursor` holds: the pieces whose centers are in it, and
     // the wires whose two ends are then selected.
     void FinishBox(pixie::World& world, const pixie::Camera2D& camera, pxPoint cursor);
@@ -156,6 +168,7 @@ private:
     pxPoint boxStart_;
     std::vector<entt::entity> boxBase_;
     std::optional<Command> command_;
+    std::optional<std::string> naming_;
     std::string clipboard_;
     pxPoint cursor_;
     std::string message_;

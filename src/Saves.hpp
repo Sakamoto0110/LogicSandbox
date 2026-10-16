@@ -55,3 +55,40 @@ Copy CopyPieces(pixie::World& world, const pixie::ComponentTypes& types, std::sp
 // cannot be read. Not during a step.
 std::vector<pixie::Entity> PasteCopy(pixie::World& world, const pixie::ComponentTypes& types, std::string_view text,
                                      std::optional<pxPoint> at, pxVec2 offset);
+
+// A part of a circuit saved under a name, to be placed again: some pieces and the wires between them,
+// in the same form, with the meta {"kind": "template", "name", "inputs", "outputs", "pieces",
+// "wires"}. Its inputs are the input pins not fed from inside it, and its outputs the output pins
+// that feed nothing inside it.
+struct TemplateInfo {
+    std::filesystem::path path;
+    std::string name;
+    int inputs = 0;
+    int outputs = 0;
+    int pieces = 0;
+    int wires = 0;
+};
+
+// How many inputs and outputs `pieces` have as a template.
+struct PinCounts {
+    int inputs = 0;
+    int outputs = 0;
+};
+PinCounts CountPins(pixie::World& world, std::span<const pixie::Entity> pieces);
+
+// The templates' folder, templates/ in the game's folder of player files; empty when that folder
+// cannot be made.
+std::filesystem::path TemplatesFolder(std::string_view projectName);
+
+// Saves `pieces` and the wires between them as a template named `name`, in `folder`, as
+// <name>.json (the name made fit for a file name); a template of the same name is replaced.
+SaveReport SaveTemplate(pixie::World& world, const pixie::ComponentTypes& types, std::span<const pixie::Entity> pieces,
+                        std::string_view name, const std::filesystem::path& folder);
+
+// The templates in `folder`, by name; files that are not templates are left out.
+std::vector<TemplateInfo> ListTemplates(const std::filesystem::path& folder);
+
+// Places the template saved at `file` with its middle at `at`, as PasteCopy does: new scene IDs, its
+// wires between its new pieces. Returns what it added; nothing when the file cannot be read.
+std::vector<pixie::Entity> PlaceTemplate(pixie::World& world, const pixie::ComponentTypes& types, const std::filesystem::path& file,
+                                         pxPoint at);

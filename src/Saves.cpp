@@ -38,6 +38,53 @@ std::vector<pixie::Entity> CircuitEntities(pixie::World& world, int& pieces, int
     return entities;
 }
 
+// `pieces` that are pieces, then the wires whose two ends are among them.
+std::vector<pixie::Entity> PartEntities(pixie::World& world, std::span<const pixie::Entity> pieces, int& pieceCount, int& wireCount) {
+    std::vector<pixie::Entity> entities;
+    pieceCount = 0;
+    wireCount = 0;
+    const auto inside = [&](entt::entity id) {
+        return std::any_of(pieces.begin(), pieces.end(), [&](pixie::Entity p) { return p.Id() == id; });
+    };
+    for (const pixie::Entity piece : pieces) {
+        if (piece.IsAlive() && piece.TryGet<Piece>() != nullptr) {
+            entities.push_back(piece);
+            ++pieceCount;
+        }
+    }
+    world.Each<const Wire>([&](pixie::Entity entity, const Wire& wire) {
+        if (inside(wire.from) && inside(wire.to)) {
+            entities.push_back(entity);
+            ++wireCount;
+        }
+    });
+    return entities;
+}
+
+// The text of the file at `path`, or nothing when it cannot be opened.
+std::optional<std::string> ReadText(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file.is_open()) {
+        return std::nullopt;
+    }
+    std::ostringstream read;
+    read << file.rdbuf();
+    return std::move(read).str();
+}
+
+// The meta object of a set of entities' text, when it is one this engine reads.
+std::optional<nlohmann::json> MetaOf(std::string_view text) {
+    const pixie::FragmentMeta meta = pixie::ReadFragmentMeta(text);
+    if (!meta.ok) {
+        return std::nullopt;
+    }
+    nlohmann::json fields = nlohmann::json::parse(meta.meta.empty() ? "{}" : meta.meta, nullptr, false);
+    if (!fields.is_object()) {
+        return std::nullopt;
+    }
+    return fields;
+}
+
 } // namespace
 
 std::filesystem::path CircuitPath(std::string_view projectName) {
@@ -65,16 +112,11 @@ SaveReport LoadCircuit(pixie::World& world, const pixie::ComponentTypes& types, 
     if (path.empty() || !std::filesystem::is_regular_file(path, error)) {
         return {false, "No saved circuit yet: Ctrl + S saves one."};
     }
-    std::string text;
-    {
-        std::ifstream file(path, std::ios::binary);
-        if (!file.is_open()) {
-            return {false, "Could not load the circuit: its file cannot be opened."};
-        }
-        std::ostringstream read;
-        read << file.rdbuf();
-        text = std::move(read).str();
+    const std::optional<std::string> read = ReadText(path);
+    if (!read) {
+        return {false, "Could not load the circuit: its file cannot be opened."};
     }
+    const std::string& text = *read;
 
     // Check it before anything is removed: a set of entities, and a circuit.
     const pixie::FragmentMeta meta = pixie::ReadFragmentMeta(text);
@@ -105,22 +147,7 @@ SaveReport LoadCircuit(pixie::World& world, const pixie::ComponentTypes& types, 
 
 Copy CopyPieces(pixie::World& world, const pixie::ComponentTypes& types, std::span<const pixie::Entity> pieces) {
     Copy copy;
-    std::vector<pixie::Entity> entities;
-    const auto copied = [&](entt::entity id) {
-        return std::any_of(pieces.begin(), pieces.end(), [&](pixie::Entity p) { return p.Id() == id; });
-    };
-    for (const pixie::Entity piece : pieces) {
-        if (piece.IsAlive() && piece.TryGet<Piece>() != nullptr) {
-            entities.push_back(piece);
-            ++copy.pieces;
-        }
-    }
-    world.Each<const Wire>([&](pixie::Entity entity, const Wire& wire) {
-        if (copied(wire.from) && copied(wire.to)) {
-            entities.push_back(entity);
-            ++copy.wires;
-        }
-    });
+    const std::vector<pixie::Entity> entities = PartEntities(world, pieces, copy.pieces, copy.wires);
     const std::string meta = std::format(R"({{"kind": "copy", "pieces": {}, "wires": {}}})", copy.pieces, copy.wires);
     copy.text = pixie::WriteEntities(world, types, entities, meta);
     return copy;
@@ -165,4 +192,97 @@ std::vector<pixie::Entity> PasteCopy(pixie::World& world, const pixie::Component
         }
     }
     return report.entities;
+}
+
+PinCounts CountPins(pixie::World& world, std::span<const pixie::Entity> pieces) {
+    const auto inside = [&](entt::entity id) {
+        return std::any_of(pieces.begin(), pieces.end(), [&](pixie::Entity p) { return p.Id() == id; });
+    };
+    PinCounts counts;
+    for (const pixie::Entity piece : pieces) {
+        const std::optional<PieceGeometry> geometry = GeometryOf(piece);
+        if (!geometry) {
+            continue;
+        }
+        for (std::size_t i = 0; i < geometry->inputs.size(); ++i) {
+            const pixie::Entity wire = WireInto(world, piece, static_cast<int>(i));
+            if (!wire || !inside(wire.Get<Wire>().from)) {
+                ++counts.inputs;
+            }
+        }
+        if (geometry->output) {
+            bool feedsInside = false;
+            world.Each<const Wire>([&](pixie::Entity, const Wire& wire) {
+                feedsInside = feedsInside || (wire.from == piece.Id() && inside(wire.to));
+            });
+            if (!feedsInside) {
+                ++counts.outputs;
+            }
+        }
+    }
+    return counts;
+}
+
+std::filesystem::path TemplatesFolder(std::string_view projectName) {
+    const std::filesystem::path folder = pixie::UserDataFolder(projectName);
+    return folder.empty() ? folder : folder / "templates";
+}
+
+SaveReport SaveTemplate(pixie::World& world, const pixie::ComponentTypes& types, std::span<const pixie::Entity> pieces,
+                        std::string_view name, const std::filesystem::path& folder) {
+    const std::string file = pixie::UserDataFolderName(name);
+    if (file.empty()) {
+        return {false, "A template needs a name."};
+    }
+    if (folder.empty()) {
+        return {false, "Could not save the template: there is no folder for player files."};
+    }
+    int pieceCount = 0;
+    int wireCount = 0;
+    const std::vector<pixie::Entity> entities = PartEntities(world, pieces, pieceCount, wireCount);
+    if (pieceCount == 0) {
+        return {false, "Select pieces to make a template first."};
+    }
+    const PinCounts pins = CountPins(world, pieces);
+    const nlohmann::json meta = {{"kind", "template"}, {"name", std::string(name)}, {"inputs", pins.inputs},
+                                 {"outputs", pins.outputs}, {"pieces", pieceCount}, {"wires", wireCount}};
+    std::error_code error;
+    std::filesystem::create_directories(folder, error);
+    const pixie::SceneReport report = pixie::SaveTextFile(pixie::WriteEntities(world, types, entities, meta.dump()), folder / (file + ".json"));
+    if (!report.ok) {
+        return {false, "Could not save the template: " + report.error};
+    }
+    return {true, std::format("Template \"{}\" saved: {} {}, {} {}.", name, pins.inputs, pins.inputs == 1 ? "input" : "inputs",
+                              pins.outputs, pins.outputs == 1 ? "output" : "outputs")};
+}
+
+std::vector<TemplateInfo> ListTemplates(const std::filesystem::path& folder) {
+    std::vector<TemplateInfo> templates;
+    std::error_code error;
+    if (folder.empty() || !std::filesystem::is_directory(folder, error)) {
+        return templates;
+    }
+    for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
+        if (!entry.is_regular_file() || entry.path().extension() != ".json") {
+            continue;
+        }
+        const std::optional<std::string> text = ReadText(entry.path());
+        const std::optional<nlohmann::json> meta = text ? MetaOf(*text) : std::nullopt;
+        if (!meta || meta->value("kind", std::string()) != "template") {
+            continue;
+        }
+        templates.push_back(TemplateInfo{entry.path(), meta->value("name", entry.path().stem().string()), meta->value("inputs", 0),
+                                         meta->value("outputs", 0), meta->value("pieces", 0), meta->value("wires", 0)});
+    }
+    std::sort(templates.begin(), templates.end(), [](const TemplateInfo& a, const TemplateInfo& b) { return a.name < b.name; });
+    return templates;
+}
+
+std::vector<pixie::Entity> PlaceTemplate(pixie::World& world, const pixie::ComponentTypes& types, const std::filesystem::path& file,
+                                         pxPoint at) {
+    const std::optional<std::string> text = ReadText(file);
+    if (!text) {
+        return {};
+    }
+    return PasteCopy(world, types, *text, at, pxVec2(0.0, 0.0));
 }
