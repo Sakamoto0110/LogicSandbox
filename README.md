@@ -2,9 +2,10 @@
 
 A sandbox of logic circuits on PixieEngine: place gates, power sources, lamps, relays, ports, and
 clocks, wire outputs to inputs, and light a lamp; save parts of a circuit as templates, which come
-back as chips, boxes with pins you can zoom into. Stage 1 and 1.5 of the engine's PIXIE-PROPOSAL-009
-(PIXIE-TODO-032 to 035); stage 2 (PIXIE-TODO-036), its anchor an 8-bit adder built of chips, is the
-start scene.
+back as chips, boxes with pins you can zoom into; and save circuits to disk, each with the circuits
+inside it. Stage 1 and 1.5 of the engine's PIXIE-PROPOSAL-009 (PIXIE-TODO-032 to 035); stage 2
+(PIXIE-TODO-036), its anchor an 8-bit adder built of chips, is one of the saves. The start scene is
+empty: Load brings a saved circuit in.
 
 ## Play
 
@@ -33,8 +34,9 @@ start scene.
 | 1 to 9, 0 (Templates page) | Chooses one of the first nine templates, or opens the menu of all; a click on a slot or a row does the same |
 | Left click with a template chosen | Places it as a chip at the mouse, new and selected; places another on the next click |
 | T | Makes the selected pieces a template: type its name (letters, digits, spaces, -), Enter saves, Esc gives up |
-| Ctrl + S | Saves the circuit, replacing the last save |
-| Ctrl + O | Replaces the circuit with the saved one; signals start dark and run again |
+| Ctrl + N | A new, empty circuit; the one on screen goes, unsaved |
+| Ctrl + S | Saves the selection, or with nothing selected the whole circuit, under a name you type (the last one given comes back); see [Saves](#saves) |
+| Ctrl + O | The menu of saves: a whole circuit replaces the one on screen, a part is added in the middle of the view, selected; signals start dark and run again |
 
 A wire starts only at an output and ends only at an input; an output feeds any number of wires,
 an input takes one. A gate cannot feed itself, and a wire cannot cross or touch another, unless both
@@ -45,8 +47,8 @@ A change of an output runs down its wires at 240 units per second, drawn as the 
 changing from its start; a piece evaluates one step after a change reaches it, so a loop oscillates
 at a pace you can watch. When a lamp lights, the game says so, and the sandbox goes on.
 
-The toolbar along the top, beside the hotbar, has Delete, Copy, Paste, Template, Explode, Save, and
-Load, which do what Del, Ctrl + C, Ctrl + V, T, X, Ctrl + S, and Ctrl + O do, except that the Paste button pastes 32 units
+The toolbar along the top, beside the hotbar, has Delete, Copy, Paste, Template, Explode, New, Save,
+and Load, which do what Del, Ctrl + C, Ctrl + V, T, X, Ctrl + N, Ctrl + S, and Ctrl + O do, except that the Paste button pastes 32 units
 aside from the copy, further at each paste. A button with nothing to act on is dimmed, and a hovered
 one names its key. The copy stays in the game, not in the system's clipboard.
 
@@ -75,26 +77,49 @@ apart into its loose pieces at full size, its outside wires on its ports (a sour
 a pin becomes an In or Out port). Saving, copying, deleting, and making templates take a chip with
 everything inside it.
 
-**The 8-bit adder**, the start scene: a half adder (an XOR and an AND), a full adder of two half-adder
+**The 8-bit adder**, the save "adder 8 demo": a half adder (an XOR and an AND), a full adder of two half-adder
 chips and an OR, and an 8-bit ripple adder of eight full-adder chips, between 17 switches (Cin, A0 to
 A7, B0 to B7) and 9 lights (S0 to S7, Cout), set to 100 + 55 = 155. Click the switches to add other
 numbers, and zoom into the chip to watch the carry ripple through the full adders, down to the gates.
 `examples/templates/` holds the three templates; `logic-tests --write-adder` also puts them in the
 player's templates folder, so they are on the Templates page.
 
-The circuit has one save, `circuit.json` in the game's folder of player files
-(`%APPDATA%\LogicSandbox\` on Windows). Ctrl + S and Ctrl + O ask nothing first; the message says
-what happened, and a file that cannot be loaded changes nothing. In the editor's viewport, Ctrl + S
-also saves the project's scene, since the editor saves on Ctrl + S whatever has focus: two
-different files, so nothing is lost.
+## Saves
+
+Circuits are saved in `saves\` in the game's folder of player files (`%APPDATA%\LogicSandbox\saves\`
+on Windows), in two forms at once, both JSON:
+
+- `saves\circuits\<name>.json`, the library: one circuit's own level per file, the pieces and wires
+  right in it, each chip in it written as an empty box naming its circuit (a reference). Saving a
+  circuit writes it and every circuit inside its chips, down to the gates, each once: saving the
+  adder's demo writes "adder 8 demo", "adder 8", "full adder", and "half adder". Loading resolves the
+  references in the library, so a circuit improved later is what every circuit using it loads; one
+  that names a circuit missing from the library loads nothing, and says which.
+- `saves\bundles\<name>.json`: the circuit and every circuit it uses, once each, in one file, which
+  loads without the library.
+
+A save is the selection (its pieces, and the wires between them), or with nothing selected the whole
+circuit; a lone chip selected is saved as what it holds. A lone piece the hotbar already gives (a gate,
+a port, a source, a lamp, a relay, a clock) is never saved: Save says so before asking for a name, as
+T does for templates. Two chips of one name that hold different circuits are refused. The message
+says where the files went. Each circuit file is a set of entities as the engine writes them, with the
+meta `{"kind": "circuit", "name", "whole", "pieces", "wires", "inputs", "outputs", "uses"}`; a
+bundle is `{"format": "logic-circuit-bundle", "version": 1, "root", "circuits": {name: circuit}}`.
+
+The saves "lamp demo" (stage 1's circuit) and "adder 8 demo" are made by `logic-tests --write-saves
+examples/saves`, which puts them in the player's saves and copies them to `examples/saves/`. In the
+editor's viewport, Ctrl + S also saves the project's scene, since the editor saves on Ctrl + S whatever
+has focus: two different files, so nothing is lost.
 
 ## The project
 
-- `LogicSandbox.pixie` and `scenes/adder8.scene`, its start scene: the 8-bit adder's demo, made by
-  `logic-tests --write-adder scenes/adder8.scene examples/templates`, which also makes the templates in
-  `examples/templates/` and the player's templates folder. `scenes/main.scene`: stage 1's circuit, two
-  sources into an AND and the AND into a lamp through a bend, made by `logic-tests --write-scene
-  scenes/main.scene` with the tests' gestures. The editor opens and saves the start scene.
+- `LogicSandbox.pixie` and `scenes/start.scene`, its start scene, empty. `scenes/adder8.scene`: the
+  8-bit adder's demo as a scene, made by `logic-tests --write-adder scenes/adder8.scene
+  examples/templates`, which also makes the templates in `examples/templates/` and the player's
+  templates folder. `scenes/main.scene`: stage 1's circuit, two sources into an AND and the AND into a
+  lamp through a bend, made by `logic-tests --write-scene scenes/main.scene` with the tests' gestures.
+  The editor opens and saves the start scene.
+- `examples/saves/`: the demos' saves, as `logic-tests --write-saves examples/saves` makes them.
 - `assets/`: from the shared resources, never edited here: the `logic-gates` sprites (`vdr cp
   [logic,sprite] ./assets/`), `gates.json` (`vdr cp gates.json ./assets/`), and Inter with its license
   (`vdr cp inter ./assets/`). The world draws the 256-pixel sprites, the bar the 32-pixel ones.
@@ -108,9 +133,11 @@ different files, so nothing is lost.
     time.
   - `Wires`: routes (horizontal and vertical runs through the bends, rounded by the engine's
     `Path`), the wiring rules, moving wires with their pieces, and removing wires and bends.
-  - `Saves`: the player's save of the circuit, every piece and wire as a set of entities with the
-    meta `{"kind": "circuit", "pieces": N, "wires": M}`, copy and paste in the same form, pasted
-    under new scene IDs, and templates (`CountPins`, `SaveTemplate`, `ListTemplates`, `PlaceTemplate`).
+  - `Library`: the saves: a circuit and the circuits inside it into the library and a bundle
+    (`SaveToLibrary`), the Load menu's list (`ListSaves`), loading with references resolved down to
+    the gates (`LoadFromLibrary`), and New (`ClearCircuit`).
+  - `Saves`: copy and paste, as sets of entities pasted under new scene IDs, and templates
+    (`CountPins`, `SaveTemplate`, `ListTemplates`, `PlaceTemplate`).
   - `Signals`: one step of the circuit, which does not depend on the order entities are visited in:
     clocks, chips and their ports, and wires measured in world units.
   - `Sandbox`: the player's gestures, the pins, the selection and its box, the wire being drawn, the

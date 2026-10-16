@@ -28,7 +28,10 @@ When `cmake` and `ctest` are not on `PATH`, they are Visual Studio's, in
 
 `bin/Release/logic-tests --write-scene scenes/main.scene` makes stage 1's scene again with the tests'
 gestures; `bin/Release/logic-tests --write-adder scenes/adder8.scene examples/templates` makes the
-start scene, the 8-bit adder, and its templates (also into the player's templates folder).
+8-bit adder's scene and its templates (also into the player's templates folder);
+`bin/Release/logic-tests --write-saves examples/saves` saves the lamp's and the adder's demos into the
+player's saves (both forms: the library and bundles) and copies them to `examples/saves/`. The start
+scene, `scenes/start.scene`, is empty.
 `bin/Release/logic-shot . <out.png> --zoom <z> --center <x>,<y>` renders the project at a zoom and a
 center into a PNG, to look at the game without computer use.
 `assets/` holds copies from the shared resources (`vdr cp`), never edited here, and is committed so
