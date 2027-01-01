@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from instructions import INSTRUCTION_SECTIONS
 
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4
@@ -32,20 +33,38 @@ PAPER, SKY, LINE = "#FFFFFF", "#ECF6F4", "#D0DEDF"
 BLUE = "#2B5B9B"
 ACCENTS = {"Basic": GREEN, "Intermediate": BLUE, "Advanced": "#744087"}
 SECTIONS = ("Fundamental logic", "Combinational logic", "Sequential logic", "Memory and storage",
-            "Buses and routing", "Functional units")
+            "Buses and routing", "Functional units", *INSTRUCTION_SECTIONS)
+INDEX_SECTIONS = ((1, 2), (3, 4), (5, 6), (7, 8, 9), (10, 11))
+
+
+def section_id(number):
+    return str(number) if number <= 6 else f"7.{number-6}"
+
+
+def index_of(chapter):
+    return next(i for i, sections in enumerate(INDEX_SECTIONS) if chapter in sections)
+
+
 SHOTS = {"lamp": "first light", "truth": "truth tables", "adder": "add two bits",
          "clock": "count pulses", "memory": "address memory", "alu": "try alu",
          "fpu": "try fpu", "digit": "keypad to display demo", "fifo": "try fifo",
-         "calculator": "modular calculator", "catalog": None, "bench": None}
+         "calculator": "modular calculator", "catalog": None, "bench": None,
+         "cpu-loop": "teaching cpu", "cpu-end": "teaching cpu", "stages": "pipeline lab",
+         "advanced": None}
+PULSES = {"cpu-loop": 4, "cpu-end": 17, "stages": 2}
 
 
 def capture(folder, binary):
     folder.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, PIXIE_USER_DATA=str(folder / "private-profile"))
     for name, circuit in SHOTS.items():
-        size = "1280x720" if name == "calculator" else "1120x630"
+        size = "1280x720" if name in PULSES or name in ("calculator", "advanced") else "1120x630"
         args = ["--example", circuit] if circuit else (["--catalog", "basic"] if name == "catalog" else ["--paused", "on"])
-        if name == "calculator":
+        if name == "advanced":
+            args = ["--catalog", "advanced", "--seconds", "0.55"]
+        elif name in PULSES:
+            args += ["--pulses", str(PULSES[name]), "--seconds", "75"]
+        elif name == "calculator":
             args += ["--seconds", "30", "--pinpad", "A12K3K="]
         else:
             args += ["--seconds", "0.55"]
@@ -138,7 +157,7 @@ def lessons():
             item = Lesson(label, key, purpose, [first, second, third], trial, chapter, level, catalog, note, len(result) + 1)
             assert item.chip or key == catalog, (key, catalog)
             result.append(item)
-    assert not metadata and len(result) == 89 and sum(l.chip for l in result) == 76
+    assert not metadata and len(result) == 137 and sum(l.chip for l in result) == 124
     return result
 
 
@@ -218,22 +237,41 @@ def wrap(text, font, points, room):
     return lines
 
 
+def processor_pages():
+    """Use one source for the printed lab and the standalone, searchable GitHub guide."""
+    parts = (ROOT / "PROCESSOR.md").read_text(encoding="utf-8").split("\n## ")[1:]
+    pages = []
+    for part in parts:
+        chunks = part.strip().split("\n\n")
+        title, intro = chunks[:2]
+        refs = re.findall(r"`([^`]+)`", chunks[-1])
+        assert chunks[-1].startswith("**Inspect**") and len(refs) == 3, title
+        heads = chunks[3:-1:2]
+        assert all(h.startswith("### ") for h in heads) and len(chunks) == 4 + 2 * len(heads), title
+        sections = [(h[4:], s) for h, s in zip(heads, chunks[4:-1:2], strict=True)]
+        pages.append((title, intro, chunks[2], sections, refs))
+    assert len(pages) == 15
+    return pages
+
+
 class Book:
     def __init__(self, shots, target):
         pdfmetrics.registerFont(TTFont("Inter", str(ROOT / "assets" / "inter-regular.ttf")))
         self.c = Canvas(str(target), pagesize=A4, pageCompression=1, invariant=1)
         self.c.setTitle("LogicSandbox | Digital logic handbook")
         self.c.setAuthor("LogicSandbox")
-        self.c.setSubject("Using the sandbox and building 89 logic component families")
+        self.c.setSubject("137 component builds, an instruction set and a working 4-bit CPU")
         self.shots = shots
         self.items = lessons()
         self.sheets = {}
         self.page_map = {}
         self.parts = {}
-        self.section_start = 11
+        self.course = processor_pages()
+        self.first_index = 9 + len(self.course)
+        self.section_start = self.first_index + len(INDEX_SECTIONS)
         page = self.section_start + len(self.items)
         queue = list(dict.fromkeys(item.key for item in self.items if item.chip))
-        queue.extend(["bus resolver", "load register 4", "add sub 4"])
+        queue.extend(["teaching cpu", "pipeline lab", "bus resolver", "load register 4", "add sub 4"])
         for key in queue:
             if key in self.sheets:
                 continue
@@ -303,6 +341,8 @@ class Book:
         self.link("start", L-2, 18, 68, 22)
         self.text("COMPONENT INDEX", L+88, 27, 8.6, "Helvetica-Bold", GREEN)
         self.link("index-0", L+86, 18, 100, 22)
+        self.text("PROCESSOR LAB", L+212, 27, 8.6, "Helvetica-Bold", GREEN)
+        self.link("processor", L+210, 18, 96, 22)
         self.text(f"{self.c.getPageNumber():03}   /   {self.count:03}", R, 27, 9, "Helvetica-Bold", GRAY, align="right")
         self.c.showPage()
 
@@ -313,17 +353,19 @@ class Book:
         self.rect(L, H - 65, 44, 4, MINT)
         self.text("DIGITAL LOGIC     /     PLAYER HANDBOOK", L, H-97, 11, "Helvetica-Bold", MINT)
         self.text("LogicSandbox", L-2, H-171, 57, "Helvetica-Bold", PAPER)
-        self.text("From a switch and a lamp to a working calculator", L, H-211, 17, "Inter", "#C2D5DE")
+        self.text("From the first lit lamp to a working 4-bit processor", L, H-211, 17, "Inter", "#C2D5DE")
         y = self.shot("lamp", L, H-257, R-L)
         self.text("First light", L, y-20, 11, "Helvetica-Bold", GOLD)
         self.text("The lamp lights only when both switches are on.", L+70, y-20, 10, color="#C2D5DE")
-        for i, (big, small) in enumerate((("89", "component builds"), ("95", "wired trials"), ("11", "guided examples"))):
+        for i, (big, small) in enumerate(((str(len(self.items)), "component builds"), ("145", "wired trials"), ("13", "guided examples"))):
             x = L + i * 178
             self.text(big, x, 167, 28, "Helvetica-Bold", PAPER)
             self.text(small, x, 146, 11, color="#B8CDD7")
         self.line(L, 112, R, 112, "#365063")
         self.text("START THE LAB  >", L, 74, 11, "Helvetica-Bold", MINT)
         self.link("start", L, 57, 166, 40)
+        self.text("PROCESSOR LAB  >", W/2, 74, 11, "Helvetica-Bold", MINT, align="center")
+        self.link("processor", W/2-67, 57, 134, 40)
         self.text("FIND A COMPONENT  >", R, 74, 11, "Helvetica-Bold", MINT, align="right")
         self.link("index-0", R-157, 57, 157, 40)
         self.c.showPage()
@@ -331,19 +373,23 @@ class Book:
     def start(self):
         self.header("start", "FIELD GUIDE     /     GETTING STARTED", "How to use this book")
         self.text("What can one bit do?", L, 748, 30, "Helvetica-Bold")
-        self.para("LogicSandbox began with a simple challenge on PixieEngine. Wire a power source through a gate and light a lamp. The next challenge was reuse. A small circuit could become a chip, and chips could form an eight-bit adder. The calculator takes the same idea much further.",
+        self.para("LogicSandbox began with a simple challenge on PixieEngine. Wire a power source through a gate and light a lamp. A small circuit can become a chip, and chips can form an eight-bit adder. The same idea now powers a calculator and a processor that runs a stored program.",
                   L, 711, R-L, 12, 18)
-        y = 596
+        y = 601
         for title, mark, page in (("Open a bench and light a lamp", "lab-0", 3), ("Find a part and test it", "lab-1", 4),
                                   ("Turn a circuit into a chip", "lab-2", 5), ("Write a word into memory", "lab-3", 6),
-                                  ("Import the calculator", "lab-4", 7), ("Fundamental and combinational logic", "index-0", 8),
-                                  ("Sequential logic and storage", "index-1", 9), ("Buses and functional units", "index-2", 10),
-                                  ("Wiring sheets for the catalog chips", "wiring-0", self.section_start + 89)):
+                                  ("Import the calculator", "lab-4", 7), ("Processor lab and program trace", "processor", 8),
+                                  ("1-2     Fundamental and combinational logic", "index-0", self.first_index),
+                                  ("3-4     Sequential logic and storage", "index-1", self.first_index+1),
+                                  ("5-6     Buses and functional units", "index-2", self.first_index+2),
+                                  ("7.1-7.3     Fetch, decode and control", "index-3", self.first_index+3),
+                                  ("7.4-7.5     Flow and pipeline", "index-4", self.first_index+4),
+                                  ("Wiring sheets for chips and systems", "wiring-0", self.section_start + len(self.items))):
             self.line(L, y+21, R, y+21)
             self.text(title, L+2, y, 11.6)
             self.text(f"{page:03}", R-2, y, 11, "Helvetica-Bold", GREEN, align="right")
-            self.link(mark, L, y-8, R-L, 29)
-            y -= 35
+            self.link(mark, L, y-6, R-L, 26)
+            y -= 28
         self.rect(L, 71, R-L, 182, SKY)
         self.text("Read a wiring sheet", L+17, 224, 14, "Helvetica-Bold", GREEN)
         self.para("Each U number identifies one part on that sheet. B=U03.Q means wire output Q of part U03 to input B of this part. A single-output source needs only its U number. Numbered pins start at zero. X and Y on an isolated crossing are the horizontal and vertical channels.",
@@ -370,7 +416,7 @@ class Book:
             ("Make a prediction", "Choose Try first light on an empty bench or open First light in Examples. A is high and B is low. Which switch must you change to light the lamp? Turn B on, then turn A off. The AND gate needs both inputs high."),
             ("Follow time", "Pause with Space and press the period key to advance one step. Each wire takes 0.1 simulation seconds. A yellow path carries a high bit. A crossing between separate outputs leaves them independent.")])
         self.lab(1, "Find a part and test it", "catalog", "The counts on the tabs update while you type. Delete clears the filter.", [
-            ("Three levels", "Press C. Basic covers the first gates and one-bit memories. Intermediate includes arithmetic, buses, registers, RAM and ROM. Advanced adds controllers, caches and functional units. Examples opens a complete circuit."),
+            ("Three levels", "Press C. Basic starts with gates and one-bit storage. Intermediate includes arithmetic, buses, registers, RAM and ROM. Advanced adds functional units and processor parts. Use its topic buttons to narrow the list. Examples opens a complete circuit."),
             ("Search across levels", "Type a name or function. Tab and Shift+Tab keep the query when switching tabs. Use the wheel or Page Up and Page Down to browse. Click a card or press Enter, then click the canvas to place copies. Esc releases the tool."),
             ("Try a prewired circuit", "Click Try on a chip or gate, or press Shift+Enter. Confirm replacement if another circuit is open. Toggle the labeled inputs and read the indicators. Press H to hide or restore the live panel. Ctrl+Z can undo the import."),
             ("Run an arithmetic test", "In Advanced search for ALU and choose Try. A starts at 5 and B at 2. The sum is 7. Turn OP0 on for subtraction. Wait for Y to settle to 3.")])
@@ -390,16 +436,144 @@ class Book:
             ("Explore one layer at a time", "Double-click calculator core. Follow one data path into a register or adder. Use the mouse wheel to zoom, middle drag to pan and Esc to return. Home frames the circuit. Open all reveals the hierarchy and can be expensive."),
             ("Keep a personal copy", "Deselect everything, press Ctrl+S and choose a new name. The built-in example stays available. The next launch opens the empty workbench. Use Ctrl+O to open your saved design.")])
 
+    def processor(self):
+        assert self.c.getPageNumber() == 8
+        self.header("processor", "SECTION 7     /     PROCESSOR LAB", "Processor lab")
+        self.text("How does a byte run a circuit?", L, 745, 27, "Helvetica-Bold", room=R-L)
+        self.para("Start with a working 4-bit CPU, follow its program and change one instruction. Then isolate the circuits that handle timing, interrupts and unfinished work. Select a lesson below. At the foot of each lesson, click a chip to open its exact wiring.",
+                  L, 707, R-L, 11.8, 17)
+        self.rect(L, 543, R-L, 86, NAVY)
+        self.text("OPEN A WORKING SYSTEM", L+15, 607, 9.8, "Helvetica-Bold", MINT)
+        self.text("C    >    Examples    >    Run a 4-bit CPU    or    Pause a pipeline",
+                  L+15, 582, 12.5, "Helvetica-Bold", PAPER)
+        self.text("To place one chip, choose Advanced. Use the topic filters or type a name. Delete resets both.",
+                  L+15, 560, 10, "Inter", "#C6D9E1", room=R-L-30)
+        y = 514
+        for i, (title, _, _, _, _) in enumerate(self.course):
+            if i % 2 == 0:
+                self.rect(L, y-7, R-L, 24, "#F0F6F7")
+            self.text(f"{i+1:02}", L+10, y, 9.8, "Helvetica-Bold", GREEN)
+            self.text(title, L+43, y, 11.1, room=365)
+            self.text(f"{i+9:03}", R-12, y, 10.1, "Helvetica-Bold", GREEN, align="right")
+            self.link(f"cpu-{i}", L, y-7, R-L, 24)
+            y -= 24
+        self.para("The CPU executes the supplied program. The two-stage model isolates instruction movement. Microcode, interrupt handling and out-of-order execution are separate experiments.",
+                  L, 130, R-L, 10.8, 15, GRAY, limit=93)
+        self.text("7.1-7.3    FETCH, DECODE AND CONTROL    >", L, 68, 9.5, "Helvetica-Bold", GREEN)
+        self.link("index-3", L, 59, 240, 22)
+        self.text("7.4-7.5    FLOW AND PIPELINE    >", R, 68, 9.5, "Helvetica-Bold", GREEN, align="right")
+        self.link("index-4", R-216, 59, 216, 22)
+        self.finish()
+        for i, page in enumerate(self.course):
+            self.processor_lesson(i, *page)
+
+    def processor_table(self, table, top, available):
+        rows = [[cell.strip() for cell in row.strip("|").split("|")] for row in table.splitlines()]
+        del rows[1]
+        assert all(len(row) == len(rows[0]) for row in rows)
+        height = min(available / len(rows), 32.0)
+        assert height >= 17.4, (rows[0], height)
+        size = min(10.5, height * 0.485)
+        padding = 12
+        while True:
+            widths = [padding + max(width(value, "Helvetica-Bold" if r == 0 else "Inter", size)
+                                     for r, value in enumerate(column)) for column in zip(*rows)]
+            if sum(widths) <= R-L or size <= 8.5:
+                break
+            size -= 0.15
+        slack = R-L-sum(widths)
+        if slack < 0:
+            widths = [w * (R-L)/sum(widths) for w in widths]
+        else:
+            widths = [w + slack / len(widths) for w in widths]
+        for i, row in enumerate(rows):
+            y = top - (i+1) * height
+            self.rect(L, y, R-L, height, NAVY if i == 0 else "#F0F6F7" if i%2 else "#FBFCFD")
+            x = L
+            for j, (value, col) in enumerate(zip(row, widths)):
+                self.text(value, x + padding/2, y + (height-size)*0.5 + 1.1, size,
+                          "Helvetica-Bold" if i == 0 else "Inter",
+                          MINT if i == 0 else GREEN if j == 0 else INK, room=col-padding+0.2)
+                x += col
+            self.line(L, y, R, y, LINE if i else NAVY, 0.45)
+        return top - len(rows)*height
+
+    def datapath(self, top, available):
+        # Parallel paths settle before a rising edge. The boxes link to real circuit sheets.
+        paths = [
+            ("FETCH", ("PC", "program counter"), ("ROM", "instruction memory"),
+             ("EXT selects D", "mux 2"), ("Decode", "instruction decoder")),
+            ("DATA", ("A and operand", "operand decoder"), ("ALU", "alu"),
+             ("Choose result", "mux 2"), ("A if WA", "load register 4")),
+            ("FLOW", ("PC + 1", "pc incrementer"), ("Or target", "branch target generator"),
+             ("Next PC", "next pc selector"), ("PC if PCEN", "program counter"))]
+        height = min(available, 186)
+        assert height > 144
+        self.rect(L, top-height, R-L, height, NAVY)
+        pitch = (R-L-66)/4
+        for i, (tag, *nodes) in enumerate(paths):
+            y = top - (i+0.5)*height/3
+            self.text(tag, L+12, y-3, 9, "Helvetica-Bold", MINT)
+            for j, (word, key) in enumerate(nodes):
+                x = L+60+j*pitch
+                self.rect(x, y-16, pitch-18, 32, "#22394B")
+                self.text(word, x+(pitch-18)/2, y-3, 10.3, "Helvetica-Bold", PAPER, align="center", room=pitch-24)
+                self.link(f"wiring-{list(self.sheets).index(key)}", x, y-16, pitch-18, 32)
+                if j < 3:
+                    self.line(x+pitch-16, y, x+pitch-3, y, GOLD, 1.1)
+                    for d in (-1, 1):
+                        self.line(x+pitch-3, y, x+pitch-7, y+d*3, GOLD, 1.1)
+        return top-height
+
+    def processor_lesson(self, i, title, intro, visual, sections, refs):
+        assert self.c.getPageNumber() == 9+i
+        self.header(f"cpu-{i}", f"PROCESSOR LAB     /     {i+1:02} OF {len(self.course)}", title, 1)
+        self.text(title, L, 748, 26, "Helvetica-Bold", room=R-L)
+        top = self.para(intro, L, 714, R-L, 11.8, 16.8, GRAY, limit=664) - 9
+        is_table = visual.startswith("|")
+        minimum = 17.5 * (len(visual.splitlines())-1) if is_table else 224
+        for size in (11.5, 11.3, 11.1, 10.9, 10.7, 10.5, 10.3, 10.1):
+            leading = size * 1.395
+            space = sum(34 + len(wrap(p, "Inter", size, R-L))*leading for _, p in sections)
+            available = top - 119 - space
+            if available >= minimum:
+                break
+        assert available >= minimum, (title, available, minimum)
+        if is_table:
+            bottom = self.processor_table(visual, top, available)
+        elif visual.startswith("```text"):
+            bottom = self.datapath(top, available)
+        else:
+            match = re.fullmatch(r"!\[(.+)\]\(docs/handbook/(.+)\.png\)", visual)
+            assert match, visual
+            w = min(R-L, (available-20)*16/9)
+            bottom = self.shot(match[2], (W-w)*0.5, top, w)-17
+            self.text(match[1], W/2, bottom, 9.1, "Inter", GRAY, room=R-L, align="center")
+        gap = min(20, max(0, (bottom - 119 - space) / len(sections)))
+        y = bottom - 25 - gap/2
+        for heading, para in sections:
+            self.text(heading, L, y, 13.7, "Helvetica-Bold", GREEN, room=R-L)
+            y = self.para(para, L, y-20, R-L, size, leading, limit=102) - 14 - gap
+        self.text("WIRING SHEETS", L, 87, 8.5, "Helvetica-Bold", GRAY)
+        self.text("ALL LESSONS    >    008", R, 87, 8.5, "Helvetica-Bold", GREEN, align="right")
+        self.link("processor", R-121, 82, 121, 16)
+        for j, key in enumerate(refs):
+            x = L + j*171
+            text = f"{key}   {self.page_map[key]:03}"
+            self.rect(x, 54, 166, 25, SKY)
+            self.text(text, x+83, 62.5, 9.4, "Helvetica-Bold", GREEN, room=153, align="center")
+            self.link(f"wiring-{list(self.sheets).index(key)}", x, 54, 166, 25)
+        self.finish()
+
     def index(self, i):
-        first = 2*i+1
-        self.header(f"index-{i}", f"COMPONENT INDEX     /     {i+1} OF 3", f"Index {i+1}")
+        self.header(f"index-{i}", f"COMPONENT INDEX     /     {i+1} OF {len(INDEX_SECTIONS)}", f"Index {i+1}")
         self.text("Find a component", L, 754, 26, "Helvetica-Bold")
         self.text("Select a row to open the build. Its tab and catalog name are listed on the component page.",
                   L, 729, 10.4, "Inter", GRAY)
         y = 698
-        for section in (first, first + 1):
+        for section in INDEX_SECTIONS[i]:
             self.rect(L, y-7, R-L, 24, NAVY)
-            self.text(f"{section}    {SECTIONS[section-1]}", L+9, y, 11.2, "Helvetica-Bold", PAPER)
+            self.text(f"{section_id(section)}    {SECTIONS[section-1]}", L+9, y, 11.2, "Helvetica-Bold", PAPER)
             self.text("CATALOG TAB", R-139, y+1, 8.4, "Helvetica-Bold", MINT)
             self.text("PAGE", R-11, y+1, 8.4, "Helvetica-Bold", MINT, align="right")
             y -= 22
@@ -410,24 +584,25 @@ class Book:
                 self.text(lesson.title, L+34, y, 10.1, room=315)
                 self.text(lesson.level, R-139, y, 9, "Inter", ACCENTS[lesson.level])
                 self.text(f"{self.section_start+lesson.number-1:03}", R-11, y, 9, "Helvetica-Bold", GREEN, align="right")
-                self.link(lesson.mark, L, y-3, R-L, 14.5)
+                self.link(lesson.mark, L, y-3, R-L, 14)
                 self.line(L, y-4.3, R, y-4.3, "#E7EEEE", 0.4)
-                y -= 14.2 if i == 0 else 16.6 if i == 1 else 21
+                y -= (14.2, 16.6, 21, 19.2, 20.6)[i]
             y -= 18
-        for j, label in enumerate(("1  Gates and arithmetic", "2  State and storage", "3  Routing and units")):
-            x = L + j * 176
-            self.text(label, x, 67, 9.7, "Helvetica-Bold", GREEN if i == j else GRAY)
-            self.link(f"index-{j}", x, 62, 160, 18)
+        assert y >= 49
+        for j, label in enumerate(("1-2   Logic", "3-4   State", "5-6   Units", "7.1-3   Control", "7.4-5   Pipeline")):
+            x = L + j * 104
+            self.text(label, x, 67, 9.1, "Helvetica-Bold", GREEN if i == j else GRAY)
+            self.link(f"index-{j}", x, 62, 96, 18)
         self.finish()
 
     def lesson(self, item):
         assert self.c.getPageNumber() == self.section_start + item.number - 1
         if self.items[item.number-2].chapter != item.chapter:
             self.c.bookmarkPage(f"chapter-{item.chapter}")
-            self.c.addOutlineEntry(SECTIONS[item.chapter-1], f"chapter-{item.chapter}", 0, closed=True)
-        self.header(item.mark, f"{item.chapter}     /     {SECTIONS[item.chapter-1].upper()}", item.title, 1)
+            self.c.addOutlineEntry(section_id(item.chapter) + "   " + SECTIONS[item.chapter-1], f"chapter-{item.chapter}", 0, closed=True)
+        self.header(item.mark, f"{section_id(item.chapter)}     /     {SECTIONS[item.chapter-1].upper()}", item.title, 1)
         accent = ACCENTS[item.level]
-        self.text(f"BUILD   {item.number:02}    /    89", L, 764, 10.2, "Helvetica-Bold", accent)
+        self.text(f"BUILD   {item.number:03}    /    {len(self.items)}", L, 764, 10.2, "Helvetica-Bold", accent)
         self.text(item.level + "    /    " + item.catalog, R, 764, 10.3, "Inter", GRAY, room=342, align="right")
         self.text(item.title, L-1, 723, 26, "Helvetica-Bold", room=R-L+1)
         self.para(item.purpose, L, 695, R-L, 12.4, 17, GRAY, limit=676)
@@ -464,7 +639,7 @@ class Book:
             self.para(item.note, L, 132, R-L, 10.5, 14.5, GRAY, limit=88)
             self.text("NATIVE COMPONENT", L, 69, 9.3, "Helvetica-Bold", accent)
         self.text("BACK TO SECTION INDEX", R, 69, 9.3, "Helvetica-Bold", GRAY, align="right")
-        self.link(f"index-{(item.chapter-1)//2}", R-175, 60, 175, 23)
+        self.link(f"index-{index_of(item.chapter)}", R-175, 60, 175, 23)
         self.finish()
 
     def appendix(self):
@@ -502,6 +677,9 @@ class Book:
                     if item.key == key:
                         self.text("RETURN TO BUILD    >    " + item.title, L, 64, 9.5, "Helvetica-Bold", GREEN)
                         self.link(item.mark, L, 56, 345, 20)
+                if key in ("teaching cpu", "pipeline lab"):
+                    self.text("RETURN TO PROCESSOR LAB    >    008", L, 64, 9.5, "Helvetica-Bold", GREEN)
+                    self.link("processor", L, 56, 265, 20)
                 self.text("PIN KEY    >    002", R, 64, 9.5, "Helvetica-Bold", GRAY, align="right")
                 self.link("start", R-110, 56, 110, 20)
                 self.finish()
@@ -510,7 +688,8 @@ class Book:
         self.cover()
         self.start()
         self.guide()
-        for i in range(3):
+        self.processor()
+        for i in range(len(INDEX_SECTIONS)):
             self.index(i)
         for item in self.items:
             self.lesson(item)

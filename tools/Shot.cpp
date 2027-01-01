@@ -5,7 +5,7 @@
 //   logic-shot <project folder> <out.png> [--zoom <z>] [--center <x>,<y>] [--seconds <s>]
 //              [--size <width>x<height>] [--frames <n>] [--pinpad <keys>] [--wires on|off]
 //              [--inside <chip>/<chip>/...] [--reveal <chip>/<chip>/...] [--hover <x>,<y>]
-//              [--reopen-last on|off] [--example <circuit name>]
+//              [--reopen-last on|off] [--example <circuit name>] [--pulses <count>]
 //              [--catalog basic|intermediate|advanced|examples] [--search <text>] [--paused on|off]
 // Use PIXIE_USER_DATA with a private save snapshot when reopening for benchmarks.
 //
@@ -69,6 +69,7 @@ int main(int argc, char** argv) {
     int width = 1280;
     int height = 720;
     std::string_view keys;
+    int pulses = 0;
     std::string_view inside;
     std::string_view reveal;
     bool framed = false;
@@ -120,6 +121,11 @@ int main(int argc, char** argv) {
             wires = std::string_view(value) != "off";
         } else if (option == "--pinpad") {
             keys = value;
+        } else if (option == "--pulses") {
+            char* rest = nullptr;
+            const auto n = std::strtol(value, &rest, 10);
+            if (rest == value || *rest || n < 0 || n > 1024) return 2;
+            pulses = static_cast<int>(n);
         } else if (option == "--size") {
             char* rest = nullptr;
             width = static_cast<int>(std::strtol(value, &rest, 10));
@@ -132,7 +138,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    if (example && reopenLast) return 2;
+    if ((example && reopenLast) || (pulses && (paused || !keys.empty()))) return 2;
     pixie::Window window;
     if (!window.Create(width, height, "logic-shot", false)) {
         return 1;
@@ -199,10 +205,20 @@ int main(int argc, char** argv) {
             };
             std::size_t next = 0;
             pixie::Entity held;
+            const bool clocked = pulses > 0;
             for (double t = 0.0; t < seconds; t += 1.0 / 60.0) {
                 if (held) {
                     HoldButton(held, false);
                     held = {};
+                } else if (clocked && settled()) {
+                    if (pulses == 0) break;
+                    held = button("CLK");
+                    if (!held) {
+                        std::fprintf(stderr, "Missing CLK button.\n");
+                        return 1;
+                    }
+                    HoldButton(held, true);
+                    --pulses;
                 } else if (next < keys.size() && settled()) {
                     if (keys[next] == 'A' || keys[next] == '=') {
                         held = button(keys[next] == 'A' ? "AC" : "compute");
@@ -238,6 +254,10 @@ int main(int argc, char** argv) {
                 }
                 session.Advance(1.0 / 60.0);
                 begun = true;
+            }
+            if (clocked && (pulses || held || !settled())) {
+                std::fprintf(stderr, "Clock sequence did not settle within --seconds.\n");
+                return 1;
             }
             // The chips named revealed in place, as their gears would; paths apart by commas, each from
             // the top.

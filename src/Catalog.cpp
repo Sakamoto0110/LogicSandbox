@@ -97,6 +97,8 @@ constexpr std::array entries{
     Example("adder 8 demo", "09", "Add two bytes", "Change an input bit and trace the carry to Cout."),
     Example("keypad to display demo", "10", "From key to digit", "Pick a digit. Follow its four bits into the decoder."),
     Example("modular calculator", "11", "Modular calculator", "AC, 12, OK, 3, OK, compute. Try SUB for subtraction."),
+    CatalogEntry{P::Examples, "Run a 4-bit CPU", "Pulse CLK for each instruction. Watch A and PC.", "12", "teaching cpu", {}, true},
+    CatalogEntry{P::Examples, "Pause a pipeline", "Track two stages. Try WAIT, HAZ and REDIR.", "13", "pipeline lab", {}, true},
 };
 
 constexpr std::array tabs{P::Basic, P::Intermediate, P::Advanced, P::Examples};
@@ -106,6 +108,9 @@ constexpr auto practiceBoards = [] {
     return result;
 }();
 constexpr std::array titles{"Basic", "Intermediate", "Advanced", "Examples"};
+constexpr std::array topicTitles{"All", "Fetch", "Decode", "Control", "Flow", "Pipeline", "Systems"};
+constexpr std::array topicGroups{"", "FETCH", "DECODE", "CONTROL", "FLOW", "PIPELINE", "SYSTEM"};
+static_assert(topicTitles.size() == topicGroups.size());
 constexpr pxColorRgba ink{225, 234, 241}, muted{158, 179, 195}, accent{101, 221, 193};
 constexpr pxColorRgba card{27, 39, 54}, raised{36, 57, 73};
 constexpr std::string_view font = "assets/inter-regular.ttf";
@@ -193,11 +198,12 @@ fs::path CatalogEntry::File() const {
     const auto root = CatalogFolder();
     if (primitive || root.empty()) return {};
     if (Bundle()) return root / "bundles" / "calculator.json";
-    return root / (page == P::Examples ? "circuits" : "chips") / (std::string(circuit) + ".json");
+    return root / (page == P::Examples && !practice ? "circuits" : "chips") / (std::string(circuit) + ".json");
 }
 
 void CatalogBrowser::Open(CatalogPage page) {
     page_ = page;
+    topic_ = 0;
     open_ = true;
     search_.clear();
     confirm_ = nullptr;
@@ -211,6 +217,7 @@ void CatalogBrowser::Close() {
 
 void CatalogBrowser::SwitchTo(CatalogPage page) {
     page_ = page;
+    topic_ = 0;
     Filter();
 }
 
@@ -219,6 +226,7 @@ void CatalogBrowser::Filter() {
     counts_.fill(0);
     const auto term = Lower(search_);
     for (const auto& entry : entries) {
+        if (entry.page == P::Advanced && topic_ && entry.group != topicGroups[topic_]) continue;
         if (term.empty() || Lower(entry.title).find(term) != std::string::npos ||
             Lower(entry.group).find(term) != std::string::npos || Lower(entry.circuit).find(term) != std::string::npos ||
             Lower(entry.detail).find(term) != std::string::npos) {
@@ -254,13 +262,29 @@ double CatalogBrowser::RowHeight() const {
 }
 
 std::size_t CatalogBrowser::Capacity() const {
-    return Columns() * static_cast<std::size_t>(std::max(1.0, std::floor((Bounds().height - 160) / RowHeight() + 1e-6)));
+    return Columns() * static_cast<std::size_t>(std::max(1.0, std::floor((Bounds().height - 160 - TopicHeight()) / RowHeight() + 1e-6)));
 }
 
 void CatalogBrowser::SetViewport(pixie::FramebufferSize size) {
     if (size.width == size_.width && size.height == size_.height) return;
     size_ = size;
+    if (topic_ && !TopicHeight()) {
+        topic_ = 0;
+        Filter();
+    }
     Select(selected_);
+}
+
+double CatalogBrowser::TopicHeight() const {
+    const auto r = Bounds();
+    return page_ == P::Advanced && r.width >= 520 && r.height >= 290 ? 38.0 : 0.0;
+}
+
+std::optional<pxRect> CatalogBrowser::TopicRect(std::size_t topic) const {
+    if (!TopicHeight() || topic >= topicTitles.size()) return {};
+    const auto r = Bounds();
+    const auto pitch = (r.width - 32) / topicTitles.size();
+    return pxRect(r.x + 18 + topic * pitch, r.y + 99, pitch - 4, 29);
 }
 
 pxRect CatalogBrowser::TabRect(P page) const {
@@ -274,7 +298,7 @@ pxRect CatalogBrowser::Cell(std::size_t slot) const {
     const auto row = RowHeight();
     const double pitch = (r.width - 28) / static_cast<double>(Columns());
     return {r.x + 18 + static_cast<double>(slot % Columns()) * pitch,
-        r.y + 102 + static_cast<double>(slot / Columns()) * row, pitch - 8, row - 6};
+        r.y + 102 + TopicHeight() + static_cast<double>(slot / Columns()) * row, pitch - 8, row - 6};
 }
 
 pxRect CatalogBrowser::PageRect(int direction) const {
@@ -352,6 +376,13 @@ const CatalogEntry* CatalogBrowser::Update(const pixie::Input& input, bool hasCi
     }
     if (click) {
         for (auto page : tabs) if (TabRect(page).Contains(cursor_)) { SwitchTo(page); return nullptr; }
+        for (std::size_t i = 0; i < topicTitles.size(); ++i) {
+            if (const auto box = TopicRect(i); box && box->Contains(cursor_)) {
+                topic_ = i;
+                Filter();
+                return nullptr;
+            }
+        }
         for (std::size_t i = first_; i < std::min(matches_.size(), first_ + Capacity()); ++i) {
             if (!Cell(i - first_).Contains(cursor_)) continue;
             Select(i);
@@ -365,7 +396,11 @@ const CatalogEntry* CatalogBrowser::Update(const pixie::Input& input, bool hasCi
 
     const auto before = search_;
     if (input.WasPressed(Key::Backspace) && !search_.empty()) search_.pop_back();
-    if (input.WasPressed(Key::Delete)) search_.clear();
+    if (input.WasPressed(Key::Delete)) {
+        search_.clear();
+        topic_ = 0;
+        Filter();
+    }
     for (const auto& event : input.Events()) {
         const auto* typed = std::get_if<pixie::TextInputEvent>(&event);
         if (typed && typed->codepoint >= 32 && typed->codepoint < 127 && search_.size() < 32)
@@ -435,6 +470,9 @@ void CatalogBrowser::Draw(pixie::ScreenCanvas& screen) {
         button(tab, label, page == page_);
         if (page == page_) Fill(screen, {tab.x, tab.y + tab.height - 2, tab.width, 2}, accent);
     }
+    for (std::size_t i = 0; i < topicTitles.size(); ++i) {
+        if (const auto box = TopicRect(i)) button(*box, topicTitles[i], topic_ == i);
+    }
     for (std::size_t i = first_; i < std::min(matches_.size(), first_ + Capacity()); ++i) {
         const auto cell = Cell(i - first_);
         const auto& entry = *matches_[i];
@@ -456,8 +494,10 @@ void CatalogBrowser::Draw(pixie::ScreenCanvas& screen) {
     }
     if (matches_.empty()) {
         const bool elsewhere = std::any_of(counts_.begin(), counts_.end(), [](auto count) { return count > 0; });
-        Text(screen, elsewhere ? "Try another tab with matches, or press Delete to clear the search."
-                               : "No matches. Press Delete to clear the search.", r.x + 24, r.y + 124, 14, muted, r.width - 48);
+        Text(screen, topic_ ? "Choose All to search every category, or press Delete to reset."
+                            : elsewhere ? "Try another tab with matches, or press Delete to clear the search."
+                                        : "No matches. Press Delete to clear the search.",
+             r.x + 24, r.y + 124 + TopicHeight(), 14, muted, r.width - 48);
     }
     const auto end = std::min(matches_.size(), first_ + Capacity());
     const auto range = std::format("{}–{} of {}", matches_.empty() ? 0 : first_ + 1, end, matches_.size());

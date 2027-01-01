@@ -43,7 +43,8 @@ def package(sdk, manifest_file, export, dist):
     for name in ("LogicSandbox.pixie", "scenes/start.scene", "assets/inter-regular.ttf"):
         if digest(ROOT / name) != digest(files[name]):
             raise ValueError(f"Stale project file {name}")
-    for name in ("GUIDE.md", "COMPONENTS.md", BOOK.as_posix()):
+    for name in ("GUIDE.md", "COMPONENTS.md", "PROCESSOR.md", "docs/handbook/cpu-loop.png",
+                 "docs/handbook/stages.png", BOOK.as_posix()):
         files[name] = ROOT / name
     for path in (sdk / "notices").rglob("*"):
         if path.is_file():

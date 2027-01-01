@@ -400,7 +400,7 @@ void LogicSandboxProject::Run(pixie::World& world, const Command& command, pixie
                 auto& panel = sandbox_.GetPanel();
                 panel.SetShowWires(true);
                 const auto speed = command.example->practice && !command.example->primitive ? 4 * kSignalSpeed : kSignalSpeed;
-                panel.SetSignalSpeed(command.example->Bundle() ? Panel::kMaxSpeed : speed);
+                panel.SetSignalSpeed(command.example->Bundle() || command.example->ProcessorLab() ? Panel::kMaxSpeed : speed);
                 if (panel.Paused()) panel.TogglePause();
                 break;
             }

@@ -27,6 +27,7 @@ struct CatalogEntry {
     bool practice = false;
     bool Example() const { return practice || page == CatalogPage::Examples; }
     bool Bundle() const { return circuit == "modular calculator"; }
+    bool ProcessorLab() const { return circuit == "teaching cpu" || circuit == "pipeline lab"; }
     std::filesystem::path File() const;
 };
 
@@ -50,6 +51,7 @@ public:
     void Draw(pixie::ScreenCanvas& screen);
     pxRect Bounds() const;
     pxRect TabRect(CatalogPage page) const;
+    std::optional<pxRect> TopicRect(std::size_t topic) const;
     pxRect ConfirmRect(bool accept) const;
     std::optional<pxRect> EntryRect(const CatalogEntry& entry) const;
     std::optional<pxRect> TryRect(const CatalogEntry& entry) const;
@@ -64,6 +66,7 @@ private:
     const CatalogEntry* Activate(const CatalogEntry& entry, bool hasCircuit);
     std::size_t Columns() const;
     double RowHeight() const;
+    double TopicHeight() const;
     pxRect Cell(std::size_t slot) const;
     pxRect CloseRect() const;
     pxRect PageRect(int direction) const;
@@ -72,6 +75,7 @@ private:
     std::vector<const CatalogEntry*> matches_;
     std::array<std::size_t, 4> counts_{};
     std::size_t selected_ = 0;
+    std::size_t topic_ = 0;
     std::size_t first_ = 0;
     double scroll_ = 0.0;
     std::string search_;

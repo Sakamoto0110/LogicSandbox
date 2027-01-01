@@ -1,5 +1,6 @@
 #include "CatalogBench.hpp"
 #include "LessonPanel.hpp"
+#include "ProcessorHints.hpp"
 #include "Calculator.hpp"
 #include "Catalog.hpp"
 #include "Check.hpp"
@@ -112,11 +113,12 @@ TEST(CatalogEveryComponentPlacesThroughTheBrowserAndCanBeUndone) {
         CHECK(rig.world.Registry().storage<Piece>().empty() && rig.WireCount() == 0);
     }
     CHECK(kinds.size() == kPieceKindCount - 1);
-    CHECK(chips.size() == 87);
+    CHECK(chips.size() == 137);
 }
 
 TEST(CatalogPracticeUsesEveryGateAndChipWithRealWires) {
     int tested = 0;
+    int experiments = 0;
     for (const auto& entry : CatalogEntries()) {
         const auto* board = PracticeFor(entry);
         if (!board) continue;
@@ -138,10 +140,16 @@ TEST(CatalogPracticeUsesEveryGateAndChipWithRealWires) {
             CHECK(rig.world.Wrap(w.from).Has<Piece>() && rig.world.Wrap(w.to).Has<Piece>());
         });
         CHECK(indicators > 0 && controls + indicators == leads);
-        CHECK(!ReadLesson(rig.world, *board).rows.empty());
+        const auto display = ReadLesson(rig.world, *board);
+        CHECK(!display.rows.empty() && display.rows.size() <= 6);
+        if (const auto hint = ProcessorHint(board->circuit); !hint.empty()) {
+            CHECK(display.tip == hint);
+            ++experiments;
+        }
         ++tested;
     }
-    CHECK(tested == 95);
+    CHECK(tested == 145);
+    CHECK(experiments == 48);
 }
 
 TEST(CatalogPracticeSearchAcrossTiersAndMouseActivation) {
@@ -319,7 +327,7 @@ TEST(CatalogAllSmallExamplesResolveAndReset) {
         CHECK(!rig.Game().Lesson() && rig.world.Registry().storage<Piece>().empty());
         ++loaded;
     }
-    CHECK(loaded >= 10);
+    CHECK(loaded == 12);
 }
 
 TEST(CatalogSelectorsAndDecoderFollowEveryInputCombination) {

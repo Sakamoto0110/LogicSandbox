@@ -1,5 +1,6 @@
 #include "LessonPanel.hpp"
 #include "Chips.hpp"
+#include "ProcessorHints.hpp"
 #include "Signals.hpp"
 #include "pixie/runtime/ScreenCanvas.hpp"
 #include "pixie/runtime/World.hpp"
@@ -37,6 +38,15 @@ struct Measurements {
         for (int i = width - 1; i >= 0; --i) result += Signal(std::format("{}{}", prefix, i));
         return result;
     }
+    int Nibble(std::string_view prefix, int offset = 0) const {
+        int out = 0;
+        for (int i = 0; i < 4; ++i) {
+            const int bit = Bit(std::format("{}{}", prefix, offset + i));
+            if (bit < 0) return -1;
+            out |= bit << i;
+        }
+        return out;
+    }
     std::string Decimal(std::string_view prefix, int width) const {
         std::uint64_t word = 0;
         for (int i = 0; i < width; ++i) {
@@ -48,9 +58,83 @@ struct Measurements {
     }
 };
 
+constexpr std::array mnemonics{"NOP", "LDI", "ADDI", "SUBI", "ANDI", "XORI", "LD", "ST",
+                               "JMP", "JZ", "JNZ", "CALL", "RET", "PUT", "REG", "HALT"};
+
+// This text only interprets the output pins. The stored circuit performs all execution.
+std::string Instruction(int op, int arg) {
+    if (op < 0 || arg < 0) return "–";
+    const auto name = mnemonics[op];
+    if (op == 0 || op == 12 || op == 15) return name;
+    if (op == 6 || op == 7) return std::format("{} [{}]", name, arg & 3);
+    if (op == 9 || op == 10) return std::format("{} {:+}", name, arg >= 8 ? arg - 16 : arg);
+    if (op == 13) return std::format("PUT R{}", arg >> 2);
+    if (op == 14) {
+        constexpr std::array functions{"ADD", "SUB", "AND", "XOR"};
+        return std::format("{} R{}", functions[arg & 3], arg >> 2);
+    }
+    return std::format("{} {}", name, arg);
+}
+
+void ProcessorReadout(const Measurements& s, bool cpu, LessonReadout& result) {
+    auto& rows = result.rows;
+    rows.emplace_back("PC", s.Decimal("PC", 4));
+    if (cpu) {
+        const int op = s.Nibble("OP"), arg = s.Nibble("ARG");
+        rows.emplace_back("Byte", op < 0 || arg < 0 ? "–" : std::format("0x{:X}{:X}", op, arg));
+        rows.emplace_back("Next", Instruction(op, arg));
+        rows.emplace_back("A", s.Bits("A", 4) + "   " + s.Decimal("A", 4));
+        rows.emplace_back("Redirect", s.Signal("TAKE"));
+        rows.emplace_back("Halt", s.Signal("HALT"));
+        if (s.Bit("EXT") == 1) result.tip = "EXT selects D7-D0.\nSet the byte and wait.\nCLK runs it once.";
+        else if (s.Bit("HALT") == 1) result.tip = "Halted. Read A.\nCLR restarts the ROM.\nEXT uses D7-D0.";
+        else if (op == 9 || op == 10) result.tip = "Branch from PC + 1.\nRedirect = 1 takes it.\nWatch A reach zero.";
+        else result.tip = "CLK runs Next. Wait\nfor the new byte.\nCLR restarts the ROM.";
+    } else {
+        const auto stage = [&](std::string_view key, std::string_view valid) -> std::string {
+            const int op = s.Nibble(key);
+            if (s.Bit(valid) == 0) return "empty";
+            return op < 0 || s.Bit(valid) < 0 ? "–" : mnemonics[op];
+        };
+        rows.emplace_back("Decode", stage("ID", "IV"));
+        rows.emplace_back("Execute", stage("EX", "EV"));
+        rows.emplace_back("Wait", s.Signal("WAIT"));
+        rows.emplace_back("Hazard", s.Signal("HAZ"));
+        rows.emplace_back("Redirect", s.Signal("REDIR"));
+        result.tip = "WAIT holds both.\nHAZ empties execute.\nREDIR loads TGT.";
+    }
+}
+
 void PracticeReadout(const Measurements& s, const CatalogEntry& part, LessonReadout& result) {
     const auto name = part.circuit;
     auto& rows = result.rows;
+    if (part.ProcessorLab()) {
+        ProcessorReadout(s, name == "teaching cpu", result);
+        return;
+    }
+    const auto experiment = ProcessorHint(name);
+    if (!experiment.empty()) {
+        result.tip = experiment;
+        const bool fetched = name == "instruction memory" || name == "instruction register" ||
+            name == "instruction fetch unit" || name == "instruction field extractor" ||
+            name == "instruction decoder" || name == "operand decoder";
+        const bool buffered = name == "instruction buffer" || name == "instruction queue" ||
+            name == "pipeline register";
+        if (fetched || buffered) {
+            const std::string_view key = fetched ? "I" : "Q";
+            const bool present = !buffered || (name == "instruction buffer" ? s.Bit("VALID") == 1
+                : name == "pipeline register" ? s.Bit("V") == 1 : s.Bit("EMPTY") == 0);
+            rows.emplace_back("Word", present ? Instruction(s.Nibble(key, 4), s.Nibble(key)) : "empty");
+        }
+        if (name == "instruction decoder") {
+            rows.emplace_back("Opcode", s.Bits("OP", 4));
+            rows.emplace_back("Operand", s.Bits("ARG", 4));
+            rows.emplace_back("ALU", s.Bits("ALU", 2));
+            rows.emplace_back("Write A", s.Signal("WA"));
+            rows.emplace_back("Store", s.Signal("STORE"));
+            return;
+        }
+    }
     if (name == "fpu") {
         constexpr std::array values{"0", "0.5", "1", "1.5", "2", "3", "4", "6"};
         for (const std::string_view key : {"A", "B", "Y"}) {
@@ -90,6 +174,7 @@ void PracticeReadout(const Measurements& s, const CatalogEntry& part, LessonRead
             rows.emplace_back(key, text);
         }
     }
+    if (!experiment.empty()) return;
     if (part.primitive) result.tip = "Toggle each input.\nPredict Y before you\nchange the next bit.";
     else if (name == "alu") result.tip = "OP1 OP0 select\n00 add     01 subtract\n10 AND    11 XOR";
     else if (name == "tri-state buffer") result.tip = "EN off means Z = 1.\nRead Y only when\nDRIVE is high.";

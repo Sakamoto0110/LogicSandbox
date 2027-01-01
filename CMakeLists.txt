@@ -66,9 +66,10 @@ add_executable(logic-tests
     tests/WiringTests.cpp
     tests/CatalogTests.cpp
     tests/ComponentTests.cpp
+    tests/ProcessorTests.cpp
 )
 target_include_directories(logic-tests PRIVATE tests)
-target_link_libraries(logic-tests PRIVATE LogicSandbox-game logic-json)
+target_link_libraries(logic-tests PRIVATE LogicSandbox-game LogicSandbox::Circuit logic-json)
 logic_configure_tool(logic-tests)
 add_test(NAME logic-tests COMMAND logic-tests)
 

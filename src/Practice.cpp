@@ -11,6 +11,16 @@ using K = PieceKind;
 using E = pixie::Entity;
 
 bool InitialBit(std::string_view name, std::string_view pin) {
+    if (name == "instruction decoder" || name == "instruction field extractor" || name == "operand decoder")
+        return pin == "I0" || pin == "I1" || pin == "I5";  // 0x23, ADDI 3
+    if (name == "instruction fetch unit" || name == "microcode sequencer" || name == "microprogram counter")
+        return pin == "EN";
+    if (name == "teaching cpu") return pin == "D0" || pin == "D1" || pin == "D5";
+    if (name == "control unit") return pin == "VALID" || pin == "OP1";
+    if (name == "branch controller") return pin == "VALID" || pin == "OP1" || pin == "OP3";
+    if (name == "hazard detection unit") return pin == "VALID" || pin == "LOAD" || pin == "USEA";
+    if (name == "branch predictor") return pin == "TRAIN" || pin == "TAKEN";
+    if (name == "interrupt controller") return pin == "IE";
     if (name == "fpu") return pin == "A0" || pin == "A1" || pin == "B2" || pin == "MUL";
     if (name == "alu" || name == "divider 4" || name == "integer division unit" ||
         name == "condition code unit" || name == "simd" || name == "vpu")
