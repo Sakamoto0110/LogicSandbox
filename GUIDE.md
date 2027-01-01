@@ -2,7 +2,7 @@
 
 LogicSandbox began with a concrete question. Can a player build a circuit from a few parts and see exactly why a lamp lights? The first goal on PixieEngine was to place power sources, gates, lamps and relays, then wire an output to an input. Reusable chips made the next step possible. A pair of gates becomes a half adder, two half adders can form a full adder, and full adders can be chained to add a byte.
 
-The sandbox keeps that progression open. You can inspect a working example, change one part, predict the result and check it. The [component table](COMPONENTS.md) describes all 89 families. The [illustrated handbook](output/pdf/LogicSandbox-Handbook.pdf) includes a build and check for each family, plus pin assignments extracted from the actual chips.
+The sandbox keeps that progression open. You can inspect a working example, change one part, predict the result and check it. The [component table](COMPONENTS.md) describes all 137 families. The [illustrated handbook](output/pdf/LogicSandbox-Handbook.pdf) includes a build and check for each family, plus pin assignments extracted from the actual chips. The [processor lab](PROCESSOR.md) follows an instruction from the program counter to a stored result.
 
 ## First light
 
@@ -22,13 +22,15 @@ Press **C** or click **Catalog**. You can also open the catalog from the start m
 | --- | --- | --- |
 | Basic | 20 entries including sources, gates, ports and one-bit storage | Choose **Try** on XOR and test all four input pairs. |
 | Intermediate | 55 entries including selectors, buses, arithmetic, registers, ROM, RAM and SRAM | Search for `register` and clock a four-bit word into storage. |
-| Advanced | 35 entries including dual-port memory, controllers, caches, ALU, FP4 and vector units | Choose **Try** on ALU. Change OP0 to turn 5 + 2 into 5 - 2. |
-| Examples | 11 complete circuits, from a lamp to the modular calculator | Open **Write to RAM** and follow the exercise below. |
+| Advanced | 85 entries including controllers, caches, arithmetic units, 48 instruction components and two complete systems | Choose **Try** on ALU. Change OP0 to turn 5 + 2 into 5 - 2. |
+| Examples | 13 complete circuits, from a lamp to a calculator and a 4-bit CPU | Open **Write to RAM** and follow the exercise below. |
 
-Type a name, category or function. Counts update on every tab. **Tab** and **Shift+Tab** move between tabs without losing the query. **Delete** clears the search. Use the wheel, Page Up, Page Down, arrow keys, Home or End to browse.
+Type a name, category or function. Counts update on every tab. **Tab** and **Shift+Tab** move between tabs without losing the query. **Delete** clears the search and topic. Use the wheel, Page Up, Page Down, arrow keys, Home or End to browse.
+
+On **Advanced**, narrow the list with **Fetch**, **Decode**, **Control**, **Flow** or **Pipeline**. **Systems** shows the two assembled processors' circuits. **All** restores the full tab while preserving the search text. If the window is too small for the topic buttons, type a group name instead.
 
 - **Click a card** or press **Enter** to select a part. Click the canvas to place copies and use Esc to stop.
-- **Try** or **Shift+Enter** opens a test bench with the part already wired. All 87 chips and eight gates support this. Basic gates run at 1x and chip trials run at 4x. Change the speed with the slider.
+- **Try** or **Shift+Enter** opens a test bench with the part already wired. All 137 chips and eight gates support this. Basic gates run at 1x, individual chip trials at 4x and the two complete processor labs at 16x. Change the speed with the slider.
 - **Examples** and **Try** ask before replacing a nonempty circuit. Cancel keeps your work. Ctrl+Z can undo the import. Opening a built-in design leaves your personal saves untouched.
 - **H** hides or restores the example panel. Larger windows show the signals and a short exercise. The calculator has its own physical displays.
 - Double-click a chip to inspect it. Click its gear to reveal it in place. **Esc** returns one level. **E** unlocks the current instance. Inspect the chip before changing a wire so you can compare the old and new behavior.
@@ -48,6 +50,8 @@ Type a name, category or function. Counts update on every tab. **Tab** and **Shi
 | Add two bytes | Set all eight A bits and only B0. Keep Cin low. | The low byte wraps to 0 and Cout rises. |
 | From key to digit | Press 5. | Four bits read 0101 and the display shows 5. |
 | Modular calculator | Enter two operands with OK and press compute. | The displays show the operands and result. |
+| Run a 4-bit CPU | Leave EXT off. Press CLK once per instruction. | A starts at 0, becomes 5, then 8 and eventually stops at 2. |
+| Pause a pipeline | Pulse CLK twice. Raise WAIT and clock again. | Decode holds ADDI while execute holds LDI. |
 
 ## Write and read memory
 
@@ -72,6 +76,27 @@ Choose **Explore examples** at startup or **C → Examples → Modular calculato
 4. Double-click **calculator core** and follow one signal into a smaller chip. Use the wheel to zoom, middle drag to pan and Esc to return. **Home** frames the circuit.
 
 A new session starts empty even after this example. Use **Ctrl+O** for a personal saved copy.
+
+## Run a 4-bit CPU
+
+Open **C → Examples → Run a 4-bit CPU**. Wait for the initial clear to finish. Use **H** if the live panel is hidden. It shows the current address PC, the byte in hexadecimal, the operation that will execute on the next edge, the accumulator A and the redirect and halt signals. The program is stored in 16 ROM locations. The processor has a four-bit accumulator, four scratch registers, four RAM rows and a one-level return link.
+
+1. Leave **EXT** off. Press **CLK** twice, waiting between presses. The first instruction loads 5. The next adds 3.
+2. Clock twice more. RAM row 1 now contains 8 and A contains 6. The byte at PC = 4 is **0xAE**, a conditional jump back two positions relative to PC + 1.
+3. Continue one clock at a time. The processor counts down to zero, reloads 8, calls a subroutine, saves 9 in R1 and adds it to itself. After 17 pulses PC = 9, A = 2 and HALT = 1. The low four bits of 18 are 0010.
+4. Press **CLR** to restart. Raise **EXT** to use the D switches instead of the ROM. The preset is 0x23, so two pulses from a cleared state give A = 6. Switch EXT off and clear to return to the original program.
+
+The [processor lab](PROCESSOR.md) contains the [instruction set](PROCESSOR.md#read-the-instruction-set), a [complete trace](PROCESSOR.md#trace-all-17-clock-pulses) and a [program you can enter by hand](PROCESSOR.md#enter-a-program-by-hand). Open page 8 of the PDF for links to all 15 lessons. The tables on pages 27 and 28 lead to the 48 component builds.
+
+## Pause a pipeline
+
+Choose **C → Examples → Pause a pipeline**. This second circuit shows stage movement and validity. It has no arithmetic writeback. Pulse CLK twice with the control switches low. The next fetch address is 2, decode holds ADDI and execute holds LDI.
+
+- **WAIT** holds both stages and the PC on the next edge.
+- **HAZ** with WAIT low holds decode and the PC while inserting an empty execution slot.
+- **REDIR** loads TGT and clears both valid bits even when the other controls are high. Lower REDIR and clear WAIT and HAZ before refilling.
+
+Try the [branch predictor](PROCESSOR.md#predict-direction-and-destination) or [reorder buffer](PROCESSOR.md#retire-in-program-order) independently under **Advanced → Pipeline**. Double-click a chip to follow its wiring. The examples and all the individual components use the same simulator as your own designs.
 
 ## Build, save and share
 

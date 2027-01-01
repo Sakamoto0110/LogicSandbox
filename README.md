@@ -2,10 +2,10 @@
 
 Build a circuit, follow a signal and open any chip to see how it works. This digital logic
 playground grew from a simple experiment on PixieEngine. Can you make a lamp light and explain
-why it lights? Start with two switches, then combine the same gates into an adder, a memory
-or a working calculator.
+why it lights? Start with two switches, then combine the same gates into an adder, a memory,
+a working calculator or a processor that runs a program.
 
-**[Download for Windows x64](https://github.com/Sakamoto0110/LogicSandbox/releases/latest/download/LogicSandbox-Windows-x64.zip)** · **[Player guide](GUIDE.md)** · **[89 component families](COMPONENTS.md)** · **[Illustrated handbook (PDF)](output/pdf/LogicSandbox-Handbook.pdf)**
+**[Download for Windows x64](https://github.com/Sakamoto0110/LogicSandbox/releases/latest/download/LogicSandbox-Windows-x64.zip)** · **[Player guide](GUIDE.md)** · **[Processor lab](PROCESSOR.md)** · **[137 component families](COMPONENTS.md)** · **[Handbook (PDF)](output/pdf/LogicSandbox-Handbook.pdf)**
 
 Extract the whole ZIP and launch `LogicSandbox.exe`. The player requires a Windows x64 computer
 with AVX2, FMA, F16C and OpenGL 4.5 core. All components and examples are included.
@@ -23,15 +23,41 @@ with AVX2, FMA, F16C and OpenGL 4.5 core. All components and examples are includ
 | --- | --- |
 | Basic · 20 entries | Switches, gates, ports, a clock and one-bit storage |
 | Intermediate · 55 entries | Selection, arithmetic, counters, buses, registers, ROM, RAM and SRAM |
-| Advanced · 35 entries | Dual-port memory, queues, controllers, cache, integer, FP4 and vector operations |
-| Examples · 11 circuits | First light, memory experiments, displays and the modular calculator |
+| Advanced · 85 entries | Dual-port memory, queues, controllers, cache, functional units, 48 instruction components and two systems |
+| Examples · 13 circuits | First light, memory experiments, displays, the modular calculator, the CPU and the pipeline |
 
-The 110 catalog entries include extra widths, tools and supporting circuits for the 89 families.
-Choose **Try** on any of the 87 chips or eight gates to start a wired experiment.
+The 160 catalog entries include extra widths, tools and supporting circuits for the 137 families.
+Choose **Try** on any of the 137 chips or eight gates to start a wired experiment.
 **C → Examples → Modular calculator** imports the 65,944-piece demonstration on demand.
 The [guide](GUIDE.md) walks through saving, loading, writing two RAM addresses and operating the calculator.
-The [205-page handbook](output/pdf/LogicSandbox-Handbook.pdf) links each build to a test and gives
-the pin connections of 84 reusable chips, including internal parts.
+The [335-page handbook](output/pdf/LogicSandbox-Handbook.pdf) links each build to a test and gives
+the pin connections of 134 reusable chips, including internal parts and both processor systems.
+
+## Run a program on a circuit
+
+Choose **C → Examples → Run a 4-bit CPU**. Leave EXT low. Let the signals settle between presses
+of **CLK**. After four pulses, PC is 4 and A holds 6. The next instruction, **JNZ -2**, takes
+the processor back to address 3. After 17 pulses, the program reaches HALT at address 9.
+The accumulator shows the four low bits of 9 + 9.
+
+![The circuit after 17 pulses. HALT is high and A holds 2.](docs/handbook/cpu-end.png)
+
+The [processor lab](PROCESSOR.md) explains [all 16 opcodes](PROCESSOR.md#read-the-instruction-set),
+[every clock edge](PROCESSOR.md#trace-all-17-clock-pulses) and [how to enter your own bytes](PROCESSOR.md#enter-a-program-by-hand).
+Open **Examples → Pause a pipeline** to see two stages hold, drain and redirect.
+This second model isolates instruction movement. Arithmetic and memory writes run in the CPU example.
+
+| Advanced topic | Parts | First question to investigate |
+| --- | ---: | --- |
+| Fetch | 8 | [What happens when the buffer fills?](PROCESSOR.md#isolate-fetch-and-decode) |
+| Decode | 8 | [Which bits select a register and an operation?](PROCESSOR.md#read-the-instruction-set) |
+| Control | 8 | [What makes a microprogram branch?](PROCESSOR.md#compare-two-control-strategies) |
+| Flow | 11 | [How does a masked request survive?](PROCESSOR.md#keep-a-request-until-service) |
+| Pipeline | 13 | [Why can a finished instruction still be waiting?](PROCESSOR.md#retire-in-program-order) |
+
+The CPU uses one return link and a 16-byte ROM. The **Systems** filter places either complete
+system as a reusable chip. Microcode, interrupt handling, prediction and out-of-order execution
+have independent benches where each signal can be controlled directly.
 
 ## Play
 
@@ -637,19 +663,21 @@ keys at the start (C, digits, K for OK; A the AC button, = compute). `--reveal s
 named in place, as their gears do (several paths apart by commas); `--inside "add or subtract 32/add with carry in"` takes the
 picture in the inside view, through the chips named, framed as the game frames it. `--frames n` times n frames, the steps and the drawing apart.
 
-The January 1, 2027 release was built and tested against the public PixieEngine SDK
+The January 1, 2027 processor release was built and tested against the public PixieEngine SDK
 0.6.0.0 from engine commit `24b56ac7e19e1459d8c09b5a3d5903f919b1361f`.
-The Release suite passed all 193 game tests and the standalone circuit library consumer test.
+The Release suite passed all 214 game tests and the standalone circuit library consumer test.
 The shipping exporter verified the standalone player and its dependencies.
 
 ### Handbook and release
 
 Run the following from the project root after building Release. Handbook generation needs
-Python 3.11 or newer, ReportLab 4 and the game's screenshot tool. The PDF is already in the
-repository. Regenerate it only when the teaching material changes.
+Python 3.11 or newer, ReportLab 4 and the game's screenshot tool. The PDF verifier uses pypdf.
+The PDF is already in the repository. Regenerate it only when the teaching material changes.
 
 ```powershell
+python tools/catalog.py
 python tools/handbook.py --bin bin/sdk-0.6/Release
+python tools/check_handbook.py
 & "$env:PIXIE_SDK_ROOT/tools/export/Release/pixie-export.exe" `
     --sdk "$env:PIXIE_SDK_ROOT" --work "$PWD/build/export-work" "$PWD" "$PWD/build/shipping"
 python tools/package_release.py --sdk "$env:PIXIE_SDK_ROOT" `
@@ -658,8 +686,11 @@ python tools/package_release.py --sdk "$env:PIXIE_SDK_ROOT" `
 
 Use fresh export and distribution folders. The packaging tool verifies the shipping manifest,
 checks that the bundled circuits match the checkout and reads every file back out of the ZIP.
-The result includes the player, third-party notices, handbook, guide and component tables.
+The result includes the player, third-party notices, handbook, guides and component tables.
 For a single experiment, run `bin/sdk-0.6/Release/logic-shot . alu.png --example "try alu" --seconds 1`.
+To capture the real CPU after a sequence of clock pulses, use
+`bin/sdk-0.6/Release/logic-shot . cpu.png --example "teaching cpu" --pulses 17 --seconds 75`.
+The tool waits for the physical button and the circuit to settle between pulses.
 
 ### Earlier builds
 
