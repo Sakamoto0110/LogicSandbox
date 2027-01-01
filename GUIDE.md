@@ -23,7 +23,7 @@ Press **C** or click **Catalog**. You can also open the catalog from the start m
 | Basic | 20 entries including sources, gates, ports and one-bit storage | Choose **Try** on XOR and test all four input pairs. |
 | Intermediate | 55 entries including selectors, buses, arithmetic, registers, ROM, RAM and SRAM | Search for `register` and clock a four-bit word into storage. |
 | Advanced | 85 entries including controllers, caches, arithmetic units, 48 instruction components and two complete systems | Choose **Try** on ALU. Change OP0 to turn 5 + 2 into 5 - 2. |
-| Examples | 13 complete circuits, from a lamp to a calculator and a 4-bit CPU | Open **Write to RAM** and follow the exercise below. |
+| Examples | 14 complete circuits, from a lamp to a calculator and two CPUs | Open **Write to RAM** or **Program an 8-bit CPU**. |
 
 Type a name, category or function. Counts update on every tab. **Tab** and **Shift+Tab** move between tabs without losing the query. **Delete** clears the search and topic. Use the wheel, Page Up, Page Down, arrow keys, Home or End to browse.
 
@@ -97,6 +97,27 @@ Choose **C → Examples → Pause a pipeline**. This second circuit shows stage 
 - **REDIR** loads TGT and clears both valid bits even when the other controls are high. Lower REDIR and clear WAIT and HAZ before refilling.
 
 Try the [branch predictor](PROCESSOR.md#predict-direction-and-destination) or [reorder buffer](PROCESSOR.md#retire-in-program-order) independently under **Advanced → Pipeline**. Double-click a chip to follow its wiring. The examples and all the individual components use the same simulator as your own designs.
+
+## Program an 8-bit CPU
+
+Choose **C → Examples → Program an 8-bit CPU**. The board starts with the [interrupt demo](programs/interrupts.asm). Press **P**, choose **First sum** and click **Load ROM**. Press **F5** to run to HALT. A and OUT should both show 242. **CLR** resets the CPU and data RAM while keeping the program. **F6** or **CLK** advances one clock cycle. Allow each cycle to finish.
+
+To make an instruction of your own, press **P**, choose **Blank** and paste these four lines with **Ctrl+V**.
+
+```asm
+.op TICK 1 ADD 1 OUT
+LDI 41
+TICK
+HALT
+```
+
+The first line gives a name to control slot 1. It tells the CPU to add one and publish the result. The next three lines are the program. **LDI 41** loads the accumulator. **TICK** selects slot 1. **HALT** stops the clock. Press **Ctrl+Enter** to load and **F5** to run. A and OUT should read 42. Try replacing ADD 1 with XOR 255. The answer changes to 214.
+
+The [assembly guide](CPU8.md) covers the sixteen opcode families and [fifteen custom slots](CPU8.md#define-your-own-instruction). The editor shows the 12 bits for each word. You can combine an existing operation with a constant and an optional output write. A new calculation that needs different hardware requires wiring it into the CPU. Open [First sum](programs/first-sum.asm), [Custom op](programs/custom.asm), [Countdown](programs/countdown.asm) or [Interrupts](programs/interrupts.asm) in a text editor to see each complete program.
+
+For an interrupt, load **Interrupts** again. Leave IE on, clock three times, turn IRQ0 on for clock 4 and switch it off before clock 5. At clock 13, OUT shows 99. The handler returns on clock 14. Run to HALT to see 243. The [cycle trace](CPU8.md#service-an-interrupt) shows why the interrupted instruction runs only once.
+
+The example ships in the player. To import the separate release file, put `LogicSandbox-CPU8.json` in `%APPDATA%\LogicSandbox\saves-v2\bundles\` under an unused filename and open **Ctrl+O → 8-bit cpu**. Use a version of the player with the Program ROM editor. Click empty space and press **Ctrl+S** to save the whole board under a new name. Reopen it and press **P** to edit the saved source.
 
 ## Build, save and share
 

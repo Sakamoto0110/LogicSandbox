@@ -5,7 +5,7 @@ playground grew from a simple experiment on PixieEngine. Can you make a lamp lig
 why it lights? Start with two switches, then combine the same gates into an adder, a memory,
 a working calculator or a processor that runs a program.
 
-**[Download for Windows x64](https://github.com/Sakamoto0110/LogicSandbox/releases/latest/download/LogicSandbox-Windows-x64.zip)** · **[Player guide](GUIDE.md)** · **[Processor lab](PROCESSOR.md)** · **[137 component families](COMPONENTS.md)** · **[Handbook (PDF)](output/pdf/LogicSandbox-Handbook.pdf)**
+**[Download for Windows x64](https://github.com/Sakamoto0110/LogicSandbox/releases/latest/download/LogicSandbox-Windows-x64.zip)** · **[Player guide](GUIDE.md)** · **[8-bit CPU and assembler](CPU8.md)** · **[Processor lab](PROCESSOR.md)** · **[137 component families](COMPONENTS.md)** · **[Handbook (PDF)](output/pdf/LogicSandbox-Handbook.pdf)**
 
 Extract the whole ZIP and launch `LogicSandbox.exe`. The player requires a Windows x64 computer
 with AVX2, FMA, F16C and OpenGL 4.5 core. All components and examples are included.
@@ -24,14 +24,46 @@ with AVX2, FMA, F16C and OpenGL 4.5 core. All components and examples are includ
 | Basic · 20 entries | Switches, gates, ports, a clock and one-bit storage |
 | Intermediate · 55 entries | Selection, arithmetic, counters, buses, registers, ROM, RAM and SRAM |
 | Advanced · 85 entries | Dual-port memory, queues, controllers, cache, functional units, 48 instruction components and two systems |
-| Examples · 13 circuits | First light, memory experiments, displays, the modular calculator, the CPU and the pipeline |
+| Examples · 14 circuits | First light, memory experiments, displays, the modular calculator, two CPUs and a pipeline trainer |
 
 The 160 catalog entries include extra widths, tools and supporting circuits for the 137 families.
 Choose **Try** on any of the 137 chips or eight gates to start a wired experiment.
 **C → Examples → Modular calculator** imports the 65,944-piece demonstration on demand.
 The [guide](GUIDE.md) walks through saving, loading, writing two RAM addresses and operating the calculator.
-The [336-page handbook](output/pdf/LogicSandbox-Handbook.pdf) links each build to a test and gives
-the pin connections of 134 reusable chips, including internal parts and both processor systems.
+The [364-page handbook](output/pdf/LogicSandbox-Handbook.pdf) links each build to a test and gives
+the pin connections of 136 reusable chips, including the 8-bit processor and its internal parts.
+
+## Make an instruction and run it
+
+Choose **C → Examples → Program an 8-bit CPU**. Press **P**, choose **Blank** and paste this program.
+
+```asm
+.op TICK 1 ADD 1 OUT
+LDI 41
+TICK
+HALT
+```
+
+Choose **Load ROM** and press **F5**. The CPU stops with **42** on A and OUT. Use **CLR** and
+**F6** to replay one clock at a time. The first line defines TICK in control slot 1. Each use of
+TICK occupies a single program word, adds one to A and publishes the result. Try changing 1 after
+ADD to 10. A and OUT should now read 51.
+
+![The editor shows the assembly source, the control ROM and the bits sent to the CPU.](docs/handbook/cpu8-editor.png)
+
+The [8-bit lab](CPU8.md) combines fetch, decode and execute with forwarding, load stalls and four
+interrupt inputs. Each 12-bit program word holds a four-bit opcode and an eight-bit operand.
+Fifteen [programmable slots](CPU8.md#define-your-own-instruction) select existing circuits and a
+constant. Open the processor to study the gates behind each operation. For a guided interrupt,
+load **Interrupts**, keep IE high and raise IRQ0 only for clock 4. [Follow the handler](CPU8.md#service-an-interrupt)
+until OUT reads 99, then see the interrupted program resume and reach 243.
+
+The player includes the circuit, the editor and four programs. Start with [a sum](programs/first-sum.asm),
+then try [custom instructions](programs/custom.asm), [a loop](programs/countdown.asm) and
+[an interrupt handler](programs/interrupts.asm). You can also
+[download just the circuit](https://github.com/Sakamoto0110/LogicSandbox/releases/latest/download/LogicSandbox-CPU8.json)
+and [import it as a portable save](GUIDE.md#program-an-8-bit-cpu). The handbook walks through
+the 8-bit lab on pages 29–36. Page 32 explains how to define instructions.
 
 ## Run a program on a circuit
 
@@ -55,7 +87,7 @@ This second model isolates instruction movement. Arithmetic and memory writes ru
 | Flow | 11 | [How does a masked request survive?](PROCESSOR.md#keep-a-request-until-service) |
 | Pipeline | 13 | [Why can a finished instruction still be waiting?](PROCESSOR.md#retire-in-program-order) |
 
-The CPU uses one return link and a 16-byte ROM. The **Systems** filter places either complete
+The 4-bit CPU uses one return link and a 16-byte ROM. The **Systems** filter places either complete
 system as a reusable chip. Microcode, interrupt handling, prediction and out-of-order execution
 have independent benches where each signal can be controlled directly.
 
@@ -663,9 +695,9 @@ keys at the start (C, digits, K for OK; A the AC button, = compute). `--reveal s
 named in place, as their gears do (several paths apart by commas); `--inside "add or subtract 32/add with carry in"` takes the
 picture in the inside view, through the chips named, framed as the game frames it. `--frames n` times n frames, the steps and the drawing apart.
 
-The January 1, 2027 processor release was built and tested against the public PixieEngine SDK
+The January 1, 2027 programmable CPU release was built and tested against the public PixieEngine SDK
 0.6.0.0 from engine commit `24b56ac7e19e1459d8c09b5a3d5903f919b1361f`.
-The Release suite passed all 214 game tests and the standalone circuit library consumer test.
+The Release suite passed all 229 game tests and the standalone circuit library consumer test.
 The shipping exporter verified the standalone player and its dependencies.
 
 ### Handbook and release
@@ -676,6 +708,9 @@ The PDF is already in the repository. Regenerate it only when the teaching mater
 
 ```powershell
 python tools/catalog.py
+cmake --build build/sdk-0.6 --config Release --target logic-cpu8
+bin/sdk-0.6/Release/logic-cpu8 build/cpu8-example
+git diff --no-index --exit-code starter/bundles/cpu8.json build/cpu8-example/cpu8.json
 python tools/handbook.py --bin bin/sdk-0.6/Release
 python tools/check_handbook.py
 & "$env:PIXIE_SDK_ROOT/tools/export/Release/pixie-export.exe" `
@@ -686,10 +721,15 @@ python tools/package_release.py --sdk "$env:PIXIE_SDK_ROOT" `
 
 Use fresh export and distribution folders. The packaging tool verifies the shipping manifest,
 checks that the bundled circuits match the checkout and reads every file back out of the ZIP.
-The result includes the player, third-party notices, handbook, guides and component tables.
+The result includes the player, third-party notices, handbook, guides, assembly sources and component tables.
+The packager also writes a separate `LogicSandbox-CPU8.json` and SHA-256 checksums.
+To build a custom portable board, run `bin/sdk-0.6/Release/logic-cpu8 build/my-board programs/custom.asm`
+with a fresh output folder. Use the generated `cpu8.json` as a portable save.
 For a single experiment, run `bin/sdk-0.6/Release/logic-shot . alu.png --example "try alu" --seconds 1`.
 To capture the real CPU after a sequence of clock pulses, use
 `bin/sdk-0.6/Release/logic-shot . cpu.png --example "teaching cpu" --pulses 17 --seconds 75`.
+To capture an interrupt, use
+`bin/sdk-0.6/Release/logic-shot . irq.png --example "8-bit cpu" --irq-at 4 --pulses 13 --seconds 75`.
 The tool waits for the physical button and the circuit to settle between pulses.
 
 ### Earlier builds

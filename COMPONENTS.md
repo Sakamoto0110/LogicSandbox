@@ -129,7 +129,7 @@ Read [the guide](GUIDE.md) for the first experiments and controls. The tables be
 
 ## 7. Instruction components
 
-Start with **Examples → Run a 4-bit CPU** and **Examples → Pause a pipeline**. The two complete systems also appear as placeable chips in Advanced. See the [processor guide](PROCESSOR.md) for the instruction format, program and timing.
+Start with **Examples → Run a 4-bit CPU** and **Examples → Pause a pipeline**. The two complete systems also appear as placeable chips in Advanced. See the [processor guide](PROCESSOR.md) for the instruction format, program and timing. Open [Program an 8-bit CPU](CPU8.md) in Examples to combine the pipeline, interrupt controller and programmable instruction slots in a single circuit.
 
 ### 7.1. Instruction fetch
 

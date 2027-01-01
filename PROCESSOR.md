@@ -2,7 +2,9 @@
 
 The first six sections provide the parts that add, remember and route bits. Section 7 connects them into a machine that can choose its next operation. Everything in this lab runs on ordinary editable circuits. Start with [the player guide](GUIDE.md) for the mouse controls. Use the [component reference](COMPONENTS.md#7-instruction-components) to look up signals or open the [illustrated handbook](output/pdf/LogicSandbox-Handbook.pdf) for pin-by-pin wiring.
 
-The two examples use a small instruction set designed for LogicSandbox. The 4-bit CPU runs a program. The two-stage pipeline isolates how instructions move and when they must wait. The microcode and out-of-order exercises are independent extensions. They share concepts and signals with the examples, and you can place each block on its own.
+This guide covers the 4-bit CPU and a separate two-stage pipeline. The 4-bit CPU runs a program. The two-stage pipeline isolates how instructions move and when they must wait. The microcode and out-of-order exercises are independent extensions. They share concepts and signals with the examples, and you can place each block on its own.
+
+To write programs, [define instructions](CPU8.md#define-your-own-instruction) or [run an interrupt handler](CPU8.md#service-an-interrupt), open **C → Examples → Program an 8-bit CPU**. That machine combines all three stages and uses its own instruction encoding. Press **P** for the editor.
 
 ## Run a 4-bit CPU
 
