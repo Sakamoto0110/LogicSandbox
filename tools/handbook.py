@@ -18,6 +18,7 @@ from instructions import INSTRUCTION_SECTIONS
 
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
@@ -331,7 +332,9 @@ class Book:
 
     def shot(self, key, x, top, w):
         h = w * 9 / 16
-        self.c.drawImage(str(self.shots / (key + ".png")), x, top - h, width=w, height=h)
+        # Let ReportLab key the image by its pixels, so the checkout path never changes the PDF.
+        image = ImageReader(str(self.shots / (key + ".png")))
+        self.c.drawImage(image, x, top - h, width=w, height=h)
         return top - h
 
     def header(self, mark, trail, title=None, level=0):
