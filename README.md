@@ -30,7 +30,7 @@ The 160 catalog entries include extra widths, tools and supporting circuits for 
 Choose **Try** on any of the 137 chips or eight gates to start a wired experiment.
 **C → Examples → Modular calculator** imports the 65,944-piece demonstration on demand.
 The [guide](GUIDE.md) walks through saving, loading, writing two RAM addresses and operating the calculator.
-The [335-page handbook](output/pdf/LogicSandbox-Handbook.pdf) links each build to a test and gives
+The [336-page handbook](output/pdf/LogicSandbox-Handbook.pdf) links each build to a test and gives
 the pin connections of 134 reusable chips, including internal parts and both processor systems.
 
 ## Run a program on a circuit
@@ -744,3 +744,14 @@ The core receives those signals on real chip input pins and sends BCD/sign outpu
 modules, each with its own BCD-to-segment converter. Gears reveal each module locally. Its folded
 layout uses rotated logic blocks and bus adapters. The previous progression calculator remains a
 separate save. See [modular calculator](docs/modular-calculator-2026-10-21.md) for construction and validation.
+
+## License
+
+The [MIT License](LICENSE) covers the original LogicSandbox code, circuit library, components,
+examples, artwork, tools, guides and PDF handbook. Include the copyright and permission notice
+when sharing copies or substantial portions of the project. The last page of the handbook
+includes the full license so you can share it separately.
+
+Bundled dependencies retain their own notices. See [Inter](assets/inter-license.txt),
+[nlohmann/json](third-party/nlohmann/LICENSE.MIT) and the `notices/` folder in the Windows
+download for PixieEngine and its dependencies.
