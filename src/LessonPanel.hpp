@@ -12,8 +12,11 @@ namespace pixie { class World; }
 struct LessonReadout {
     std::vector<std::pair<std::string, std::string>> rows;
     std::string tip;
+    int address = -1, instruction = -1, control = -1;
+    std::string condition;
 };
 
 LessonReadout ReadLesson(pixie::World& world, const CatalogEntry& lesson);
-pxRect LessonBounds(pxVec2 view);
-void DrawLesson(pixie::World& world, pixie::ScreenCanvas& screen, const CatalogEntry& lesson);
+pxRect LessonBounds(pxVec2 view, bool cpu8 = false);
+pxRect Cpu8Button(pxVec2 view, int index);
+void DrawLesson(pixie::World& world, pixie::ScreenCanvas& screen, const CatalogEntry& lesson, bool automatic = false);

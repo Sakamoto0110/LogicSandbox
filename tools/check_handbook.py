@@ -10,7 +10,7 @@ import re
 
 from pypdf import PdfReader
 
-from handbook import OUTPUT, ROOT, circuit, index_of, lessons, processor_pages, wiring
+from handbook import INDEX_SECTIONS, OUTPUT, ROOT, circuit, index_of, lessons, processor_pages, wiring
 from instructions import CONTROL_WORDS, PROGRAM
 
 
@@ -86,7 +86,7 @@ def check_catalog(items):
     verify(Counter(group for _, group in blocks) ==
            {"FETCH": 8, "DECODE": 8, "CONTROL": 8, "FLOW": 11, "PIPELINE": 13},
            "Instruction component coverage changed")
-    for guide in ("GUIDE.md", "COMPONENTS.md", "PROCESSOR.md", "README.md"):
+    for guide in ("GUIDE.md", "COMPONENTS.md", "PROCESSOR.md", "CPU8.md", "README.md"):
         for link in re.findall(r'\]\(([^)]+)\)', (ROOT / guide).read_text(encoding="utf-8")):
             if not link.startswith(("#", "https:")):
                 verify((ROOT / link.split("#")[0]).is_file(), f"Broken {guide} link to {link}")
@@ -124,8 +124,25 @@ def check_pdf(path: Path):
 
     notice = " ".join((ROOT / "LICENSE").read_text(encoding="utf-8").split())
     verify(notice in text[len(pages)] and len(pages) in dest[2], "Missing license text or contents link")
-    verify(len(sheets) == 134, f"Expected 134 wiring lists, found {len(sheets)}")
+    verify(len(sheets) == 136, f"Expected 136 wiring lists, found {len(sheets)}")
     first_index = 9 + len(course)
+    byte_course = processor_pages("CPU8.md")
+    byte_start = first_index + len(INDEX_SECTIONS)
+    verify(byte_start == 29 and byte_start in dest[2] and byte_start in dest[8], "Missing CPU8 links")
+    for i, (title, intro, visual, sections, refs) in enumerate(byte_course, byte_start):
+        verify(title in text[i] and intro in text[i], f"Bad CPU8 page for {title}")
+        for heading, body in sections:
+            verify(heading in text[i] and " ".join(body.split()) in text[i], f"Missing {heading}")
+        if visual.startswith("|"):
+            for row in table(visual):
+                verify(all(cell in text[i] for cell in row), f"Missing row {row} on page {i}")
+        verify(all(sheet(key) in dest[i] for key in refs), f"Missing CPU8 wiring link on {i}")
+        verify(byte_start + (i - byte_start + 1) % len(byte_course) in dest[i], f"Missing next page on {i}")
+    verify([int(r[2], 16) >> 8 for r in table(byte_course[2][2])] == list(range(16)), "Missing CPU8 opcode")
+    verify([int(r[2], 16) for r in table(byte_course[3][2])] ==
+           [0xa01, 0xe80, 0xf00, 0x100, 0x301, 0x40f, 0x5ff], "Unexpected CPU8 control words")
+    example = (ROOT / "programs/countdown.asm").read_text(encoding="ascii").splitlines()
+    verify([r[0] for r in table(byte_course[6][2])] == [line for line in example if line], "Countdown differs")
     first_build = min(n for n, body in text.items() if "BUILD 001 / " in body)
     for i, (title, intro, _, _, refs) in enumerate(course, 9):
         verify(i in dest[8] and title in text[i] and intro in text[i], f"Bad processor page for {title}")

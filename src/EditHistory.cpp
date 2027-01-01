@@ -12,7 +12,7 @@ auto Fields(const Piece& p) {
 }
 auto Fields(const Wire& w) { return std::tie(w.from, w.to, w.toPin, w.bends, w.fromPin); }
 auto Fields(const Chip& c) {
-    return std::tie(c.name, c.contentScale, c.device, c.locked, c.documentPath, c.contentCenter, c.board);
+    return std::tie(c.name, c.contentScale, c.device, c.locked, c.documentPath, c.contentCenter, c.board, c.assembly);
 }
 auto Fields(const Inside& i) {
     return std::tie(i.chip, i.port, i.position, i.rotation, i.scale, i.face, i.facePosition, i.faceScale);

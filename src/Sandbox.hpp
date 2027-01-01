@@ -151,6 +151,7 @@ public:
     CatalogBrowser& Catalog() { return catalog_; }
     const CatalogEntry* CatalogTool() const { return catalogTool_; }
     const CatalogEntry* Lesson() const { return lesson_; }
+    bool cpuRunning = false;
     void SetLesson(const CatalogEntry* entry) { lesson_ = entry; showLesson_ = true; lastSave_.clear(); }
     bool ShowingLesson() const { return lesson_ && showLesson_ && !Viewing() && !menuOpen_; }
     void OpenCatalog(CatalogPage page);

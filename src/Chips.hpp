@@ -75,6 +75,8 @@ struct Chip {
     pxPoint contentCenter{0.0, 0.0};
     // A physical board: controls remain at their real positions while the gear hides/reveals the backend.
     bool board = false;
+    // Optional editable program for an assembled ROM. Simulation uses only its gates and wires.
+    std::string assembly;
 };
 
 // A chip opens when its body is at least this many view pixels tall and its content is drawn at

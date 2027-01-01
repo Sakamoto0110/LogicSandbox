@@ -273,6 +273,7 @@ std::vector<pixie::Entity> AddLevel(pixie::World& world, const pixie::ComponentT
         chip.Get<Piece>().outputPositions = saved.outputPositions;
         if (empty.Has<Chip>()) {
             chip.Get<Chip>().locked = empty.Get<Chip>().locked;
+            chip.Get<Chip>().assembly = empty.Get<Chip>().assembly;
             chip.Get<Chip>().device = empty.Get<Chip>().device;
             chip.Get<Chip>().board = empty.Get<Chip>().board;
             if (chip.Get<Chip>().board) {

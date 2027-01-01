@@ -11,6 +11,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 BOOK = Path("output/pdf/LogicSandbox-Handbook.pdf")
+CPU8 = Path("starter/bundles/cpu8.json")
 
 
 def digest(path):
@@ -43,8 +44,10 @@ def package(sdk, manifest_file, export, dist):
     for name in ("LogicSandbox.pixie", "scenes/start.scene", "assets/inter-regular.ttf", "assets/inter-license.txt"):
         if digest(ROOT / name) != digest(files[name]):
             raise ValueError(f"Stale project file {name}")
-    for name in ("LICENSE", "GUIDE.md", "COMPONENTS.md", "PROCESSOR.md", "docs/handbook/cpu-loop.png",
-                 "docs/handbook/stages.png", BOOK.as_posix()):
+    for name in ("LICENSE", "GUIDE.md", "COMPONENTS.md", "PROCESSOR.md", "CPU8.md",
+                 "docs/handbook/cpu-loop.png", "docs/handbook/stages.png", "docs/handbook/cpu8.png",
+                 "docs/handbook/cpu8-irq.png", "docs/handbook/cpu8-editor.png", BOOK.as_posix(),
+                 "programs/first-sum.asm", "programs/interrupts.asm", "programs/custom.asm", "programs/countdown.asm"):
         files[name] = ROOT / name
     for path in (sdk / "notices").rglob("*"):
         if path.is_file():
@@ -53,12 +56,14 @@ def package(sdk, manifest_file, export, dist):
 
     dist.mkdir(parents=True, exist_ok=True)
     archive = dist / "LogicSandbox-Windows-x64.zip"
-    if any((dist / name).exists() for name in (archive.name, BOOK.name, "SHA256SUMS.txt")):
+    cpu = dist / "LogicSandbox-CPU8.json"
+    if any((dist / name).exists() for name in (archive.name, BOOK.name, cpu.name, "SHA256SUMS.txt")):
         raise FileExistsError("Choose a fresh distribution directory.")
     with ZipFile(archive, "x", ZIP_DEFLATED, compresslevel=9) as z:
         for name, path in sorted(files.items()):
             z.write(path, str(PurePosixPath("LogicSandbox") / name))
     shutil.copyfile(ROOT / BOOK, dist / BOOK.name)
+    shutil.copyfile(ROOT / CPU8, cpu)
     with tempfile.TemporaryDirectory(prefix="logic-release-") as tmp:
         with ZipFile(archive) as z:
             if z.testzip() is not None or len(z.namelist()) != len(files):
@@ -68,7 +73,7 @@ def package(sdk, manifest_file, export, dist):
             if digest(Path(tmp) / "LogicSandbox" / name) != digest(path):
                 raise ValueError(f"Archive mismatch for {name}")
     (dist / "SHA256SUMS.txt").write_text(
-        "".join(f"{digest(path)}  {path.name}\n" for path in (archive, dist / BOOK.name)),
+        "".join(f"{digest(path)}  {path.name}\n" for path in (archive, dist / BOOK.name, cpu)),
         encoding="ascii", newline="\n")
     print(f"Verified {len(files)} files in {archive}")
 

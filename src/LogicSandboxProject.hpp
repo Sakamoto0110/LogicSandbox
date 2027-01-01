@@ -2,6 +2,7 @@
 
 #include "Sandbox.hpp"
 #include "EditHistory.hpp"
+#include "ProgramEditor.hpp"
 
 #include "pixie/runtime/ComponentTypes.hpp"
 #include "pixie/runtime/SceneProject.hpp"
@@ -28,6 +29,7 @@ public:
     void DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) override;
 
     Sandbox& GetSandbox() { return sandbox_; }
+    const cpu8::ProgramEditor& ProgramEditor() const { return programEditor_; }
     // Only an explicit tool or test request restores the last circuit. The player always starts
     // with the project's start scene, even if a large example was the last thing opened.
     void SetReopenLast(bool on) { reopenLast_ = on; }
@@ -58,6 +60,8 @@ private:
     std::size_t wireCount_ = 0;
 
     Sandbox sandbox_;
+    cpu8::ProgramEditor programEditor_;
+    bool HandleProgram(pixie::World& world, const pixie::Camera2D& camera, const pixie::Input& input);
     EditHistory history_;
     bool menusEnabled_ = true;
     bool startMenu_ = true;

@@ -1,5 +1,6 @@
 #include "LessonPanel.hpp"
 #include "Chips.hpp"
+#include "Cpu8Rom.hpp"
 #include "ProcessorHints.hpp"
 #include "Signals.hpp"
 #include "pixie/runtime/ScreenCanvas.hpp"
@@ -105,6 +106,135 @@ void ProcessorReadout(const Measurements& s, bool cpu, LessonReadout& result) {
     }
 }
 
+void PipelineReadout(pixie::World& world, const Measurements& s, LessonReadout& result) {
+    const auto rom = cpu8::FindRom(world);
+    if (!rom) {
+        result.tip = "One program ROM\nis required. Reopen\nthe example.";
+        return;
+    }
+    // The source provides custom names only. Use arrived pins and the pipeline
+    // registers for the actual fetched, decoded and executing instructions.
+    const auto& source = rom.Get<Chip>().assembly;
+    const auto program = cpu8::Assemble(source);
+    std::map<std::string_view, pixie::Entity> taps;
+    for (auto [id,chip,inside] : world.Registry().view<const Chip, const Inside>().each()) {
+        if (chip.name != "pipeline register" && chip.name != "instruction register") continue;
+        const auto* parent = world.Registry().try_get<Chip>(inside.chip);
+        if (parent && parent->name == cpu8::CoreName) taps.emplace(world.Wrap(id).Get<Piece>().label,world.Wrap(id));
+    }
+    auto value = [](pixie::Entity e, int bits = 8) {
+        if (!e) return -1;
+        int word = 0;
+        for (int i=0; i<bits; ++i) if (OutputOf(e,i)) word |= 1<<i;
+        return word;
+    };
+    auto describe = [&](int pc, int bits) {
+        if (pc < 0 || bits < 0) return std::string("–");
+        return std::format("{:02X}  {}",pc,cpu8::Disassemble(static_cast<cpu8::Word>(bits),program));
+    };
+    auto stage = [&](const char* v, const char* pc, const char* op, const char* operand) {
+        if (s.Bit(v) != 1) return std::string("empty");
+        const int hi = value(taps[op],4), lo = value(taps[operand]);
+        return describe(value(taps[pc]), hi < 0 || lo < 0 ? -1 : hi*256+lo);
+    };
+    const auto pins = InputsOf(world, rom);
+    int pc = pins.size() == 8 ? 0 : -1;
+    if (pc == 0) for (int i=0; i<8; ++i) if (pins[i]) pc |= 1<<i;
+    const int bus = value(rom,24);
+    result.address = pc;
+    result.instruction = bus & 0xfff;
+    result.control = bus >> 12;
+    result.condition = s.Bit("WAIT")==1 ? "WAIT" : s.Bit("HALT")==1 ? "HALT" :
+        s.Bit("FLUSH")==1 ? "REDIRECT" : s.Bit("HAZ")==1 ? "LOAD STALL" :
+        s.Bit("ISR")==1 ? "HANDLER" : s.Bit("EV")==1 ? "READY" : "FILLING";
+    result.rows.emplace_back("Fetch", describe(pc, result.instruction));
+    result.rows.emplace_back("Decode", stage("IV","ID PC","ID OP","ID ARG"));
+    result.rows.emplace_back("Execute", stage("EV","EX PC","EX OP","EX ARG"));
+    for (const auto name : {"A","OUT"}) {
+        const int high = s.Nibble(name,4), low = s.Nibble(name);
+        result.rows.emplace_back(name, high < 0 || low < 0 ? "–" : std::format("{}   0x{:X}{:X}", high*16+low,high,low));
+    }
+    result.rows.emplace_back("IRQ", s.Bit("ISR")==1 ? std::format("return {:02X}", value(taps["IRQ return"])) :
+        s.Bit("PEND")==1 ? "pending" : s.Bit("IE")==1 ? "enabled" : "masked");
+    if (!cpu8::Settled(world)) result.tip = "Signals settling...\nWait for CLK.";
+    else if (s.Bit("WAIT")==1) result.tip = "WAIT holds both stages.\nSwitch it off to resume.";
+    else if (s.Bit("HALT")==1) result.tip = "Halted. CLR restarts.\nPress P to change\nthe program.";
+    else if (s.Bit("FLUSH")==1) result.tip = "Redirect on next CLK.\nYounger instructions\nwill be discarded.";
+    else if (s.Bit("HAZ")==1) result.tip = "Load dependency.\nDecode waits while\nRAM supplies A.";
+    else if (s.Bit("ISR")==1) result.tip = "Inside the handler.\nIRET restores A and\nthe saved address.";
+    else result.tip = "CLK advances one cycle.\nTry IRQ0 high for one\nclock, then lower it.";
+}
+
+// Read-only instruments on the two closed cases. Opening a case still reveals its actual gates.
+void DrawProcessorFaces(pixie::World& world, pixie::ScreenCanvas& screen, const LessonReadout& stats) {
+    if (stats.instruction < 0 || stats.rows.size() < 6) return;
+    constexpr pxColorRgba mint{108,225,195}, dim{157,179,200}, gold{255,210,115}, ink{230,237,244},
+        violet{202,179,253}, stage{27,48,64}, off{37,52,69}, dark{12,21,33};
+    for (auto [id,chip,transform] : world.Registry().view<const Chip,const pixie::Transform2D>(entt::exclude<Inside>).each()) {
+        const bool processor = chip.name == cpu8::CoreName;
+        if (!processor && !chip.name.starts_with("cpu8 rom ")) continue;
+        if (chip.revealed || transform.rotation != 0 || transform.scale.x <= 0 || transform.scale.y <= 0) continue;
+        const auto* piece = world.Registry().try_get<Piece>(id);
+        if (!piece) continue;
+        const auto bounds = GeometryOf(*piece,transform);
+        const auto a = screen.WorldToScreen(bounds.body[0]), b = screen.WorldToScreen(bounds.body[2]);
+        const double width = std::min(182., b.x-a.x-76), x = (a.x+b.x)*0.5;
+        const double h = processor ? 338. : 249.;
+        if (width < 92 || b.y-a.y < h+48) continue;
+        const double top = (a.y+b.y-h)*0.5;
+        auto text = [&](std::string label, double y, double points, pxColorRgba color) {
+            pixie::TextStyle style{"assets/inter-regular.ttf", points, color};
+            if (screen.MeasureText(label,style).x > width-6) {
+                while (!label.empty() && screen.MeasureText(label+"...",style).x > width-6) label.pop_back();
+                label += "...";
+            }
+            screen.Text(label,{x-screen.MeasureText(label,style).x*0.5,top+y},style);
+        };
+        auto bar = [&](double y, double height, pxColorRgba color) {
+            screen.Rect({x-width*0.5,top+y},{width,height},color);
+        };
+        auto bits = [&](double y, int word) {
+            const double unit = width / 12.75;
+            for (int bit=0; bit<12; ++bit) {
+                const bool set = word & (1<<(11-bit));
+                const auto color = set ? (bit < 4 ? mint : gold) : off;
+                screen.Rect({x-width*0.5+unit*(bit+(bit>=4 ? .75 : 0.)), top+y},{unit-1.6,12},color);
+            }
+        };
+        if (processor) {
+            for (int i=0; i<3; ++i) {
+                const double y = i*61.;
+                const bool valid = stats.rows[i].second != "empty";
+                const auto color = i==0 ? mint : i==1 ? violet : gold;
+                bar(y,55,valid ? stage : dark);
+                bar(y,2,valid ? color : off);
+                text(stats.rows[i].first,y+10,11,valid ? color : dim);
+                text(stats.rows[i].second,y+27,14,valid ? ink : dim);
+            }
+            bar(192,50,dark);
+            text("ACCUMULATOR",200,10,dim);
+            text(stats.rows[3].second,215,16,gold);
+            bar(247,50,dark);
+            text("OUTPUT",255,10,dim);
+            text(stats.rows[4].second,270,16,gold);
+            text(stats.condition,316,12,stats.condition=="READY" ? mint : gold);
+        } else {
+            const bool extension = stats.instruction >= 1 && stats.instruction < 16 && stats.control;
+            text(std::format("PC    0x{:02X}",stats.address),1,13,mint);
+            bar(29,55,dark);
+            text(std::format("0x{:03X}",stats.instruction),42,22,ink);
+            bits(96,stats.instruction);
+            text("OP     OPERAND",117,10,dim);
+            text(stats.rows[0].second.size() > 4 ? stats.rows[0].second.substr(4) : "–",140,14,gold);
+            bar(176,49,dark);
+            text(extension ? "CONTROL" : "WORD SIZE",183,10,dim);
+            text(extension ? std::format("U{:X}   0x{:03X}",stats.instruction,stats.control) : "4 + 8 bits",
+                 200,13,extension ? violet : ink);
+            text("P    Edit ROM",238,11,mint);
+        }
+    }
+}
+
 void PracticeReadout(const Measurements& s, const CatalogEntry& part, LessonReadout& result) {
     const auto name = part.circuit;
     auto& rows = result.rows;
@@ -189,6 +319,10 @@ LessonReadout ReadLesson(pixie::World& world, const CatalogEntry& lesson) {
     auto& rows = result.rows;
     auto& tip = result.tip;
     const auto name = lesson.circuit;
+    if (lesson.Cpu8()) {
+        PipelineReadout(world, Measurements(world), result);
+        return result;
+    }
     if (lesson.Bundle()) {
         rows = {{"Reset", "AC"}, {"Enter A", "12   OK"}, {"Enter B", "3   OK"}, {"Add", "15"}, {"Subtract", "9"}};
         tip = "Press compute after\nboth operands. Toggle\nSUB and compute again.";
@@ -246,29 +380,54 @@ LessonReadout ReadLesson(pixie::World& world, const CatalogEntry& lesson) {
     return result;
 }
 
-pxRect LessonBounds(pxVec2 view) {
+pxRect LessonBounds(pxVec2 view, bool cpu8) {
     if (view.x < 620 || view.y < 484) return {0, 0, 0, 0};
+    if (cpu8) return {view.x-187, 203, 175, 280};
     return {view.x - 174, 208, 162, 218};
 }
 
-void DrawLesson(pixie::World& world, pixie::ScreenCanvas& screen, const CatalogEntry& lesson) {
-    const auto box = LessonBounds(screen.Size());
+pxRect Cpu8Button(pxVec2 view, int index) {
+    const auto b = LessonBounds(view, true);
+    if (!b.width) return {};
+    if (index == 0) return {b.x+9,b.y+215,b.width-18,25};
+    return {b.x+9+(index-1)*81,b.y+245,76,25};
+}
+
+void DrawLesson(pixie::World& world, pixie::ScreenCanvas& screen, const CatalogEntry& lesson, bool automatic) {
+    const auto box = LessonBounds(screen.Size(), lesson.Cpu8());
     if (box.width == 0) return;
     const auto stats = ReadLesson(world, lesson);
+    if (lesson.Cpu8()) DrawProcessorFaces(world, screen, stats);
     constexpr auto font = "assets/inter-regular.ttf";
     const pixie::TextStyle label{font, 12, {176, 192, 208}}, value{font, 13, {253, 211, 113}},
         title{font, 11, {105, 221, 196}}, help{font, 11, {160, 181, 200}};
     const double x = box.x + 11, right = box.x + box.width - 11;
     screen.Rect({box.x, box.y}, {box.width, box.height}, {18, 27, 40, 250});
     screen.Rect({box.x, box.y}, {box.width, 2}, {64, 151, 141});
-    screen.Text(lesson.Bundle() ? "TRY IT" : "LIVE SIGNALS", {x, box.y + 11}, title);
+    screen.Text(lesson.Cpu8() ? "8-BIT CPU   /   HEX PC" : lesson.Bundle() ? "TRY IT" : "LIVE SIGNALS", {x, box.y + 11}, title);
     screen.Text("[H]", {right - 17, box.y + 11}, help);
     double y = box.y + 36;
     for (const auto& [key, reading] : stats.rows) {
         screen.Text(key, {x, y}, label);
-        screen.Text(reading, {right - screen.MeasureText(reading, value).x, y - 1}, value);
+        auto clipped = reading;
+        const double gap = right-x-screen.MeasureText(key,label).x-6;
+        if (lesson.Cpu8() && screen.MeasureText(clipped,value).x > gap) {
+            while (clipped.size()>1 && screen.MeasureText(clipped+"...",value).x > gap) clipped.pop_back();
+            clipped += "...";
+        }
+        screen.Text(clipped, {right - screen.MeasureText(clipped, value).x, y - 1}, value);
         y += 20;
     }
     screen.Rect({x, box.y + 160}, {right - x, 1}, {46, 63, 80});
     screen.Text(stats.tip, {x, box.y + 168}, help);
+    if (lesson.Cpu8()) {
+        const std::array buttons{"Program ROM   [P]", automatic ? "Stop  F5" : "Run  F5", "CLK  F6"};
+        for (int i=0; i<3; ++i) {
+            const auto r = Cpu8Button(screen.Size(), i);
+            screen.Rect({r.x,r.y},{r.width,r.height},i==0 ? pxColorRgba{26,77,77} : pxColorRgba{42,58,76});
+            const auto& style = i ? label : title;
+            const auto size = screen.MeasureText(buttons[i],style);
+            screen.Text(buttons[i],{r.x+(r.width-size.x)*0.5,r.y+(r.height-size.y)*0.5},style);
+        }
+    }
 }

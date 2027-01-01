@@ -557,7 +557,7 @@ TEST(ProcessorAdvancedTopicsSearchAndRealClockButtons) {
     }
     rig.Press(Key::Delete); CHECK(browser.Matches() == 85);
     click(browser.TabRect(CatalogPage::Examples));
-    for (const auto ch : std::string("cpu")) rig.input.AddTextInput(static_cast<char32_t>(ch));
+    for (const auto ch : std::string("4-bit cpu")) rig.input.AddTextInput(static_cast<char32_t>(ch));
     rig.Frame();
     CHECK(browser.Matches() == 1);
     rig.Press(Key::Enter); rig.Run(90);

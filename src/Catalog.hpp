@@ -26,7 +26,8 @@ struct CatalogEntry {
     std::optional<PieceKind> primitive;
     bool practice = false;
     bool Example() const { return practice || page == CatalogPage::Examples; }
-    bool Bundle() const { return circuit == "modular calculator"; }
+    bool Cpu8() const { return circuit == "8-bit cpu"; }
+    bool Bundle() const { return circuit == "modular calculator" || Cpu8(); }
     bool ProcessorLab() const { return circuit == "teaching cpu" || circuit == "pipeline lab"; }
     std::filesystem::path File() const;
 };

@@ -5,7 +5,8 @@
 //   logic-shot <project folder> <out.png> [--zoom <z>] [--center <x>,<y>] [--seconds <s>]
 //              [--size <width>x<height>] [--frames <n>] [--pinpad <keys>] [--wires on|off]
 //              [--inside <chip>/<chip>/...] [--reveal <chip>/<chip>/...] [--hover <x>,<y>]
-//              [--reopen-last on|off] [--example <circuit name>] [--pulses <count>]
+//              [--reopen-last on|off] [--example <circuit name>] [--pulses <count>] [--program on|off]
+//              [--irq-at <pulse number>] raises IRQ0 on that edge of an example or saved 8-bit board
 //              [--catalog basic|intermediate|advanced|examples] [--search <text>] [--paused on|off]
 // Use PIXIE_USER_DATA with a private save snapshot when reopening for benchmarks.
 //
@@ -62,6 +63,7 @@ int main(int argc, char** argv) {
     bool wires = true;
     bool reopenLast = false;
     bool paused = false;
+    bool program = false;
     const CatalogEntry* example = nullptr;
     std::optional<CatalogPage> catalog;
     std::string_view search;
@@ -70,6 +72,7 @@ int main(int argc, char** argv) {
     int height = 720;
     std::string_view keys;
     int pulses = 0;
+    int irqAt = 0;
     std::string_view inside;
     std::string_view reveal;
     bool framed = false;
@@ -121,11 +124,13 @@ int main(int argc, char** argv) {
             wires = std::string_view(value) != "off";
         } else if (option == "--pinpad") {
             keys = value;
-        } else if (option == "--pulses") {
+        } else if (option == "--program") {
+            program = std::string_view(value) == "on";
+        } else if (option == "--pulses" || option == "--irq-at") {
             char* rest = nullptr;
             const auto n = std::strtol(value, &rest, 10);
             if (rest == value || *rest || n < 0 || n > 1024) return 2;
-            pulses = static_cast<int>(n);
+            (option == "--pulses" ? pulses : irqAt) = static_cast<int>(n);
         } else if (option == "--size") {
             char* rest = nullptr;
             width = static_cast<int>(std::strtol(value, &rest, 10));
@@ -139,6 +144,7 @@ int main(int argc, char** argv) {
     }
 
     if ((example && reopenLast) || (pulses && (paused || !keys.empty()))) return 2;
+    if (irqAt > pulses) return 2;
     pixie::Window window;
     if (!window.Create(width, height, "logic-shot", false)) {
         return 1;
@@ -158,7 +164,8 @@ int main(int argc, char** argv) {
             // The cursor far off the hotbar and the circuit, so nothing is hovered.
             session.GetInput().SetCursor(pxPoint(width - 1.0, height - 1.0));
             pixie::World& world = session.GetWorld();
-            auto& bench = dynamic_cast<LogicSandboxProject&>(session.GetProject()).GetSandbox();
+            auto& game = dynamic_cast<LogicSandboxProject&>(session.GetProject());
+            auto& bench = game.GetSandbox();
             if (example) bench.ChooseCatalogEntry(world, *example);
             if (reopenLast || example) {
                 session.Advance(1.0 / 60.0);
@@ -167,13 +174,17 @@ int main(int argc, char** argv) {
                     return 1;
                 }
             }
+            if ((program || irqAt) && (!bench.Lesson() || !bench.Lesson()->Cpu8())) {
+                std::fprintf(stderr, "Open an 8-bit CPU board to use --program or --irq-at.\n");
+                return 2;
+            }
             bench.GetPanel().SetShowWires(wires);
             if (bench.GetPanel().Paused() != paused) bench.GetPanel().TogglePause();
             if (!example && !paused) bench.GetPanel().SetSlowWires(false);
             std::size_t pieceCount = 0;
             std::size_t wireCount = 0;
             world.Each<const Piece>([&](pixie::Entity, const Piece&) { ++pieceCount; });
-            world.Each<const WireState>([&](pixie::Entity, const WireState&) { ++wireCount; });
+            world.Each<const Wire>([&](pixie::Entity, const Wire&) { ++wireCount; });
             std::printf("Loaded %zu pieces and %zu wires\n", pieceCount, wireCount);
             // The first pinpad at the top, or else in a chip (a device's).
             pixie::Entity pinpad;
@@ -206,10 +217,21 @@ int main(int argc, char** argv) {
             std::size_t next = 0;
             pixie::Entity held;
             const bool clocked = pulses > 0;
+            const int total = pulses;
+            bool requesting = false;
             for (double t = 0.0; t < seconds; t += 1.0 / 60.0) {
                 if (held) {
                     HoldButton(held, false);
                     held = {};
+                } else if (irqAt && requesting != (total-pulses+1 == irqAt) && settled()) {
+                    requesting = !requesting;
+                    world.Each<Piece, PieceState>([&](pixie::Entity e, Piece& p, PieceState& state) {
+                        if (!e.Has<Inside>() && p.kind == PieceKind::In && p.label == "IRQ0") {
+                            p.on = requesting;
+                            UpdateLook(e, false);
+                            state.dirty = true;
+                        }
+                    });
                 } else if (clocked && settled()) {
                     if (pulses == 0) break;
                     held = button("CLK");
@@ -286,7 +308,7 @@ int main(int argc, char** argv) {
             }
             // Into the chips named, as a double click would go.
             bool entered = false;
-            if (auto* game = dynamic_cast<LogicSandboxProject*>(&session.GetProject()); game != nullptr && !inside.empty()) {
+            if (!inside.empty()) {
                 std::string_view rest = inside;
                 while (!rest.empty()) {
                     const std::size_t slash = rest.find('/');
@@ -302,8 +324,8 @@ int main(int argc, char** argv) {
                         std::fprintf(stderr, "no chip \"%.*s\" on view\n", static_cast<int>(name.size()), name.data());
                         break;
                     }
-                    game->GetSandbox().Enter(world, session.GetCamera(), chip);
-                    if (const std::optional<Framing> framing = game->GetSandbox().TakeFraming()) {
+                    bench.Enter(world, session.GetCamera(), chip);
+                    if (const std::optional<Framing> framing = bench.TakeFraming()) {
                         session.GetCamera().SetCenter(framing->center);
                         session.GetCamera().SetZoom(framing->zoom);
                     }
@@ -318,6 +340,16 @@ int main(int argc, char** argv) {
             if (hover) {
                 session.GetInput().SetCursor(session.GetCamera().WorldToScreen(*hover));
                 session.Advance(1.0 / 60.0);
+            }
+            if (program) {
+                session.GetInput().SetKey(static_cast<int>(pixie::Key::P), true);
+                session.Advance(1.0 / 60.0);
+                session.GetInput().SetKey(static_cast<int>(pixie::Key::P), false);
+                session.Advance(1.0 / 60.0);
+                if (!game.ProgramEditor().IsOpen()) {
+                    std::fprintf(stderr, "Could not open Program ROM.\n");
+                    return 1;
+                }
             }
             if (catalog) {
                 bench.OpenCatalog(*catalog);

@@ -345,6 +345,7 @@ pxPoint Sandbox::Snap(pxPoint world) {
 void Sandbox::Reset() {
     catalog_.Close();
     lesson_ = nullptr;
+    cpuRunning = false;
     DropTool();
     pieceMenu_.Close();
     selection_.clear();
@@ -1245,7 +1246,7 @@ void Sandbox::Update(pixie::World& world, const pixie::Camera2D& camera, const p
             showLesson_ = !showLesson_;
             return;
         }
-        if (ShowingLesson() && LessonBounds(view).width > 0 && LessonBounds(view).Contains(cursor_) &&
+        if (ShowingLesson() && LessonBounds(view, lesson_->Cpu8()).width > 0 && LessonBounds(view, lesson_->Cpu8()).Contains(cursor_) &&
             (click || input.WasPressed(pixie::MouseButton::Right))) {
             if (click && cursor_.y < LessonBounds(view).y + 31) showLesson_ = false;
             return;
@@ -2417,7 +2418,7 @@ void Sandbox::DrawOverlay(pixie::World& world, pixie::ShapeRenderer& shapes, con
         Panel::StepRect(pixels).Contains(cursor_) || Panel::WiresRect(pixels).Contains(cursor_) || Panel::SlowRect(pixels).Contains(cursor_);
     const bool canHover = panel_.ShowWires() && !OverHotbar(cursor_) && !OverToolbar(cursor_, pixels.x) && !overPanel &&
         !IsLoadMenuOpen() && !pieceMenu_.IsOpen() && !catalog_.IsOpen() &&
-        !(ShowingLesson() && LessonBounds(pixels).Contains(cursor_));
+        !(ShowingLesson() && LessonBounds(pixels, lesson_->Cpu8()).Contains(cursor_));
     if (canHover) hoveredJunction_ = JunctionAt(world, camera, cursor_);
     const auto highlightWire = [&](pixie::Entity wire, pxColorRgba color) {
         const auto* path = wire.TryGet<pixie::Path>();
@@ -2640,6 +2641,7 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
             // chips revealed in chips do not pile up. Smaller where it does not fit, down to 8 pixels,
             // and then cut short.
             std::string name = entity.Has<Chip>() ? entity.Get<Chip>().name : piece.label;
+            if (entity.Has<Chip>() && !entity.Get<Chip>().assembly.empty()) name = "Program ROM";
             const bool above = (ChipOpen(entity, zoom) || (entity.Has<Chip>() && entity.Get<Chip>().board)) && !entity.Has<Inside>();
             const bool left = ChipOpen(entity, zoom) && entity.Has<Inside>();
             const double width = 2.0 * half.x * scale * zoom;
@@ -2987,7 +2989,7 @@ void Sandbox::DrawScreen(pixie::World& world, pixie::ScreenCanvas& screen) {
     panel_.Draw(world, screen);
     if (ShowingLesson() && !naming_ && !chipSaveChoice_) {
         screen.FlushLayer();
-        DrawLesson(world, screen, *lesson_);
+        DrawLesson(world, screen, *lesson_, cpuRunning);
     }
     if (!message_.empty()) {
         const pixie::TextStyle style{kFont, 16.0, pxColorRgba(255, 236, 170)};

@@ -50,20 +50,24 @@ SHOTS = {"lamp": "first light", "truth": "truth tables", "adder": "add two bits"
          "fpu": "try fpu", "digit": "keypad to display demo", "fifo": "try fifo",
          "calculator": "modular calculator", "catalog": None, "bench": None,
          "cpu-loop": "teaching cpu", "cpu-end": "teaching cpu", "stages": "pipeline lab",
-         "advanced": None}
-PULSES = {"cpu-loop": 4, "cpu-end": 17, "stages": 2}
+         "cpu8": "8-bit cpu", "cpu8-irq": "8-bit cpu", "cpu8-editor": "8-bit cpu", "advanced": None}
+PULSES = {"cpu-loop": 4, "cpu-end": 17, "stages": 2, "cpu8": 4, "cpu8-irq": 13}
 
 
 def capture(folder, binary):
     folder.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, PIXIE_USER_DATA=str(folder / "private-profile"))
     for name, circuit in SHOTS.items():
-        size = "1280x720" if name in PULSES or name in ("calculator", "advanced") else "1120x630"
+        size = "1280x720" if name in PULSES or name in ("calculator", "advanced", "cpu8-editor") else "1120x630"
         args = ["--example", circuit] if circuit else (["--catalog", "basic"] if name == "catalog" else ["--paused", "on"])
         if name == "advanced":
             args = ["--catalog", "advanced", "--seconds", "0.55"]
+        elif name == "cpu8-editor":
+            args += ["--program", "on", "--seconds", "1"]
         elif name in PULSES:
             args += ["--pulses", str(PULSES[name]), "--seconds", "75"]
+            if name == "cpu8-irq":
+                args += ["--irq-at", "4"]
         elif name == "calculator":
             args += ["--seconds", "30", "--pinpad", "A12K3K="]
         else:
@@ -237,9 +241,9 @@ def wrap(text, font, points, room):
     return lines
 
 
-def processor_pages():
+def processor_pages(source="PROCESSOR.md"):
     """Use one source for the printed lab and the standalone, searchable GitHub guide."""
-    parts = (ROOT / "PROCESSOR.md").read_text(encoding="utf-8").split("\n## ")[1:]
+    parts = (ROOT / source).read_text(encoding="utf-8").split("\n## ")[1:]
     pages = []
     for part in parts:
         chunks = part.strip().split("\n\n")
@@ -250,7 +254,7 @@ def processor_pages():
         assert all(h.startswith("### ") for h in heads) and len(chunks) == 4 + 2 * len(heads), title
         sections = [(h[4:], s) for h, s in zip(heads, chunks[4:-1:2], strict=True)]
         pages.append((title, intro, chunks[2], sections, refs))
-    assert len(pages) == 15
+    assert len(pages) == (8 if source == "CPU8.md" else 15)
     return pages
 
 
@@ -260,7 +264,7 @@ class Book:
         self.c = Canvas(str(target), pagesize=A4, pageCompression=1, invariant=1)
         self.c.setTitle("LogicSandbox | Digital logic handbook")
         self.c.setAuthor("LogicSandbox")
-        self.c.setSubject("137 component builds, an instruction set and a working 4-bit CPU")
+        self.c.setSubject("137 component builds, a 4-bit processor and a programmable 8-bit CPU")
         self.c.setKeywords("LogicSandbox, digital logic, processor lab, MIT License")
         self.shots = shots
         self.items = lessons()
@@ -269,10 +273,12 @@ class Book:
         self.parts = {}
         self.course = processor_pages()
         self.first_index = 9 + len(self.course)
-        self.section_start = self.first_index + len(INDEX_SECTIONS)
+        self.cpu8 = processor_pages("CPU8.md")
+        self.byte_start = self.first_index + len(INDEX_SECTIONS)
+        self.section_start = self.byte_start + len(self.cpu8)
         page = self.section_start + len(self.items)
         queue = list(dict.fromkeys(item.key for item in self.items if item.chip))
-        queue.extend(["teaching cpu", "pipeline lab", "bus resolver", "load register 4", "add sub 4"])
+        queue.extend(["teaching cpu", "pipeline lab", "pipeline cpu 8", "bus resolver", "load register 4", "add sub 4"])
         for key in queue:
             if key in self.sheets:
                 continue
@@ -344,6 +350,8 @@ class Book:
         self.link("index-0", L+86, 18, 100, 22)
         self.text("PROCESSOR LAB", L+212, 27, 8.6, "Helvetica-Bold", GREEN)
         self.link("processor", L+210, 18, 96, 22)
+        self.text("8-BIT CPU", L+319, 27, 8.6, "Helvetica-Bold", GREEN)
+        self.link("byte-0", L+316, 18, 73, 22)
         self.text(f"{self.c.getPageNumber():03}   /   {self.count:03}", R, 27, 9, "Helvetica-Bold", GRAY, align="right")
         self.c.showPage()
 
@@ -354,11 +362,11 @@ class Book:
         self.rect(L, H - 65, 44, 4, MINT)
         self.text("DIGITAL LOGIC     /     PLAYER HANDBOOK", L, H-97, 11, "Helvetica-Bold", MINT)
         self.text("LogicSandbox", L-2, H-171, 57, "Helvetica-Bold", PAPER)
-        self.text("From the first lit lamp to a working 4-bit processor", L, H-211, 17, "Inter", "#C2D5DE")
+        self.text("From the first lit lamp to a programmable 8-bit CPU", L, H-211, 17, "Inter", "#C2D5DE")
         y = self.shot("lamp", L, H-257, R-L)
         self.text("First light", L, y-20, 11, "Helvetica-Bold", GOLD)
         self.text("The lamp lights only when both switches are on.", L+70, y-20, 10, color="#C2D5DE")
-        for i, (big, small) in enumerate(((str(len(self.items)), "component builds"), ("145", "wired trials"), ("13", "guided examples"))):
+        for i, (big, small) in enumerate(((str(len(self.items)), "component builds"), ("145", "wired trials"), ("14", "guided examples"))):
             x = L + i * 178
             self.text(big, x, 167, 28, "Helvetica-Bold", PAPER)
             self.text(small, x, 146, 11, color="#B8CDD7")
@@ -385,13 +393,14 @@ class Book:
                                   ("5-6     Buses and functional units", "index-2", self.first_index+2),
                                   ("7.1-7.3     Fetch, decode and control", "index-3", self.first_index+3),
                                   ("7.4-7.5     Flow and pipeline", "index-4", self.first_index+4),
+                                  ("Program an 8-bit CPU and define new instructions", "byte-0", self.byte_start),
                                   ("Wiring sheets for chips and systems", "wiring-0", self.section_start + len(self.items)),
                                   ("MIT License", "license", self.count)):
             self.line(L, y+21, R, y+21)
             self.text(title, L+2, y, 11.6)
             self.text(f"{page:03}", R-2, y, 11, "Helvetica-Bold", GREEN, align="right")
-            self.link(mark, L, y-6, R-L, 26)
-            y -= 26
+            self.link(mark, L, y-5, R-L, 24)
+            y -= 24
         self.rect(L, 71, R-L, 182, SKY)
         self.text("Read a wiring sheet", L+17, 224, 14, "Helvetica-Bold", GREEN)
         self.para("Each U number identifies one part on that sheet. B=U03.Q means wire output Q of part U03 to input B of this part. A single-output source needs only its U number. Numbered pins start at zero. X and Y on an isolated crossing are the horizontal and vertical channels.",
@@ -459,8 +468,9 @@ class Book:
             self.text(f"{i+9:03}", R-12, y, 10.1, "Helvetica-Bold", GREEN, align="right")
             self.link(f"cpu-{i}", L, y-7, R-L, 24)
             y -= 24
-        self.para("The CPU executes the supplied program. The two-stage model isolates instruction movement. Microcode, interrupt handling and out-of-order execution are separate experiments.",
+        self.para("Ready to write your own instructions? The 8-bit lab combines a three-stage pipeline, four interrupt inputs and a source editor. Click here to open page 29.",
                   L, 130, R-L, 10.8, 15, GRAY, limit=93)
+        self.link("byte-0", L, 91, R-L, 53)
         self.text("7.1-7.3    FETCH, DECODE AND CONTROL    >", L, 68, 9.5, "Helvetica-Bold", GREEN)
         self.link("index-3", L, 59, 240, 22)
         self.text("7.4-7.5    FLOW AND PIPELINE    >", R, 68, 9.5, "Helvetica-Bold", GREEN, align="right")
@@ -527,9 +537,12 @@ class Book:
                         self.line(x+pitch-3, y, x+pitch-7, y+d*3, GOLD, 1.1)
         return top-height
 
-    def processor_lesson(self, i, title, intro, visual, sections, refs):
-        assert self.c.getPageNumber() == 9+i
-        self.header(f"cpu-{i}", f"PROCESSOR LAB     /     {i+1:02} OF {len(self.course)}", title, 1)
+    def processor_lesson(self, i, title, intro, visual, sections, refs, byte=False):
+        assert self.c.getPageNumber() == (self.byte_start if byte else 9)+i
+        if byte:
+            self.header(f"byte-{i}", f"8-BIT CPU     /     {i+1:02} OF {len(self.cpu8)}", title, 1)
+        else:
+            self.header(f"cpu-{i}", f"PROCESSOR LAB     /     {i+1:02} OF {len(self.course)}", title, 1)
         self.text(title, L, 748, 26, "Helvetica-Bold", room=R-L)
         top = self.para(intro, L, 714, R-L, 11.8, 16.8, GRAY, limit=664) - 9
         is_table = visual.startswith("|")
@@ -557,8 +570,14 @@ class Book:
             self.text(heading, L, y, 13.7, "Helvetica-Bold", GREEN, room=R-L)
             y = self.para(para, L, y-20, R-L, size, leading, limit=102) - 14 - gap
         self.text("WIRING SHEETS", L, 87, 8.5, "Helvetica-Bold", GRAY)
-        self.text("ALL LESSONS    >    008", R, 87, 8.5, "Helvetica-Bold", GREEN, align="right")
-        self.link("processor", R-121, 82, 121, 16)
+        if byte:
+            next_page = (i+1) % len(self.cpu8)
+            label = "NEXT LESSON" if next_page else "FIRST LESSON"
+            self.text(f"{label}    >    {self.byte_start+next_page:03}", R, 87, 8.5, "Helvetica-Bold", GREEN, align="right")
+            self.link(f"byte-{next_page}", R-121, 82, 121, 16)
+        else:
+            self.text("ALL LESSONS    >    008", R, 87, 8.5, "Helvetica-Bold", GREEN, align="right")
+            self.link("processor", R-121, 82, 121, 16)
         for j, key in enumerate(refs):
             x = L + j*171
             text = f"{key}   {self.page_map[key]:03}"
@@ -682,6 +701,9 @@ class Book:
                 if key in ("teaching cpu", "pipeline lab"):
                     self.text("RETURN TO PROCESSOR LAB    >    008", L, 64, 9.5, "Helvetica-Bold", GREEN)
                     self.link("processor", L, 56, 265, 20)
+                if key == "pipeline cpu 8":
+                    self.text("RETURN TO THE 8-BIT LAB    >    029", L, 64, 9.5, "Helvetica-Bold", GREEN)
+                    self.link("byte-0", L, 56, 265, 20)
                 self.text("PIN KEY    >    002", R, 64, 9.5, "Helvetica-Bold", GRAY, align="right")
                 self.link("start", R-110, 56, 110, 20)
                 self.finish()
@@ -710,6 +732,10 @@ class Book:
         self.processor()
         for i in range(len(INDEX_SECTIONS)):
             self.index(i)
+        self.c.bookmarkPage("byte-lab")
+        self.c.addOutlineEntry("Program an 8-bit CPU", "byte-lab", 0, closed=True)
+        for i, page in enumerate(self.cpu8):
+            self.processor_lesson(i, *page, byte=True)
         for item in self.items:
             self.lesson(item)
         self.appendix()

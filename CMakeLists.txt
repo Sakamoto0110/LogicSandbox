@@ -18,6 +18,8 @@ file(GLOB catalog_files RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS
 
 pixie_game(LogicSandbox SOURCES
     src/Catalog.cpp
+    src/Cpu8Assembler.cpp
+    src/Cpu8Rom.cpp
     src/EditHistory.cpp
     src/LessonPanel.cpp
     src/PieceMenu.cpp
@@ -25,6 +27,7 @@ pixie_game(LogicSandbox SOURCES
     src/LogicSandboxProject.cpp
     src/Panel.cpp
     src/Practice.cpp
+    src/ProgramEditor.cpp
     src/Sandbox.cpp
     src/Telemetry.cpp
     ASSETS ${circuit_sprites} assets/inter-regular.ttf assets/inter-license.txt ${catalog_files}
@@ -67,6 +70,7 @@ add_executable(logic-tests
     tests/CatalogTests.cpp
     tests/ComponentTests.cpp
     tests/ProcessorTests.cpp
+    tests/Cpu8Tests.cpp
 )
 target_include_directories(logic-tests PRIVATE tests)
 target_link_libraries(logic-tests PRIVATE LogicSandbox-game LogicSandbox::Circuit logic-json)
@@ -108,3 +112,8 @@ add_executable(logic-lessons EXCLUDE_FROM_ALL tools/Lessons.cpp)
 target_include_directories(logic-lessons PRIVATE tests)
 target_link_libraries(logic-lessons PRIVATE LogicSandbox-game logic-json)
 logic_configure_tool(logic-lessons)
+
+add_executable(logic-cpu8 EXCLUDE_FROM_ALL tools/Cpu8Bundle.cpp)
+target_include_directories(logic-cpu8 PRIVATE tests)
+target_link_libraries(logic-cpu8 PRIVATE LogicSandbox-game logic-json)
+logic_configure_tool(logic-cpu8)

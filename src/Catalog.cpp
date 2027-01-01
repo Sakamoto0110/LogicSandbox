@@ -99,6 +99,7 @@ constexpr std::array entries{
     Example("modular calculator", "11", "Modular calculator", "AC, 12, OK, 3, OK, compute. Try SUB for subtraction."),
     CatalogEntry{P::Examples, "Run a 4-bit CPU", "Pulse CLK for each instruction. Watch A and PC.", "12", "teaching cpu", {}, true},
     CatalogEntry{P::Examples, "Pause a pipeline", "Track two stages. Try WAIT, HAZ and REDIR.", "13", "pipeline lab", {}, true},
+    Example("8-bit cpu", "14", "Program an 8-bit CPU", "P edits the ROM. Pulse CLK. Try IRQ0 and WAIT."),
 };
 
 constexpr std::array tabs{P::Basic, P::Intermediate, P::Advanced, P::Examples};
@@ -197,7 +198,7 @@ fs::path CatalogFolder() {
 fs::path CatalogEntry::File() const {
     const auto root = CatalogFolder();
     if (primitive || root.empty()) return {};
-    if (Bundle()) return root / "bundles" / "calculator.json";
+    if (Bundle()) return root / "bundles" / (Cpu8() ? "cpu8.json" : "calculator.json");
     return root / (page == P::Examples && !practice ? "circuits" : "chips") / (std::string(circuit) + ".json");
 }
 

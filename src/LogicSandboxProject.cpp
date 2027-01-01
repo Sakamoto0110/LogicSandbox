@@ -3,6 +3,8 @@
 #include "Chips.hpp"
 #include "CircuitBoard.hpp"
 #include "CircuitWorld.hpp"
+#include "Cpu8Rom.hpp"
+#include "LessonPanel.hpp"
 #include "Library.hpp"
 #include "Pieces.hpp"
 #include "Practice.hpp"
@@ -40,6 +42,11 @@ void LogicSandboxProject::Describe(pixie::ComponentTypes& types) const {
 void LogicSandboxProject::PrepareCircuit(pixie::World& world) {
     PrepareCircuitWorld(world);
     sandbox_.Reset();
+    programEditor_.Close();
+    if (cpu8::HasBoard(world)) {
+        sandbox_.SetLesson(FindExample(cpu8::Example));
+        sandbox_.GetPanel().SetSignalSpeed(Panel::kMaxSpeed);
+    }
     if (sandbox_.CurrentPage() == Page::Templates) RefreshTemplates();
 }
 
@@ -127,7 +134,11 @@ void LogicSandboxProject::Build(pixie::World& world, pixie::Camera2D& camera) {
                         // as fast as the frames', in steps of a frame's length, so a circuit does the same
                         // at every speed, only slower or faster. Paused, it waits, but for a step asked for.
                         Panel& panel = sandbox_.GetPanel();
-                        if (MenuVisible()) return;
+                        if (MenuVisible() || programEditor_.IsOpen()) return;
+                        if (sandbox_.cpuRunning && !panel.Paused() && !sandbox_.Catalog().IsOpen() &&
+                            !sandbox_.IsLoadMenuOpen() && !sandbox_.IsNaming() && !sandbox_.Viewing()) {
+                            sandbox_.cpuRunning = cpu8::Clock(w, true);
+                        }
                         int steps = 0;
                         if (panel.Paused()) {
                             steps = panel.TakeStep() ? 1 : 0;
@@ -154,8 +165,51 @@ void LogicSandboxProject::Build(pixie::World& world, pixie::Camera2D& camera) {
                     });
 }
 
+bool LogicSandboxProject::HandleProgram(pixie::World& world, const pixie::Camera2D& camera, const pixie::Input& input) {
+    const auto v = camera.Viewport();
+    const pxVec2 size(v.width, v.height);
+    auto& panel = sandbox_.GetPanel();
+    if (programEditor_.IsOpen()) {
+        if (programEditor_.Update(input, size)) {
+            history_.Begin(world);
+            const bool loaded = cpu8::ReplaceRom(world, programEditor_.Program(), programEditor_.Source());
+            history_.Commit(world);
+            if (!loaded) {
+                programEditor_.Error("Check ROM pins and lock the ROM before loading.");
+                return true;
+            }
+            programEditor_.Close();
+            sandbox_.SelectOnly({});
+            if (panel.Paused()) panel.TogglePause();
+            sandbox_.Say(world, "Program loaded. CLK advances one cycle. Run stops at HALT.");
+        }
+        return true;
+    }
+    if (!sandbox_.Lesson() || !sandbox_.Lesson()->Cpu8() || sandbox_.Viewing() || sandbox_.IsNaming() ||
+        sandbox_.Catalog().IsOpen() || sandbox_.GetPieceMenu().IsOpen() || sandbox_.IsLoadMenuOpen() ||
+        panel.Focus() || input.IsDown(pixie::Key::LeftControl) || input.IsDown(pixie::Key::RightControl)) return false;
+    const auto click = [&](int i) { return sandbox_.ShowingLesson() && input.WasPressed(pixie::MouseButton::Left) &&
+        Cpu8Button(size, i).width > 0 && Cpu8Button(size, i).Contains(input.Cursor()); };
+    if (input.WasPressed(pixie::Key::P) || click(0)) {
+        sandbox_.cpuRunning = false;
+        const auto rom = cpu8::FindRom(world);
+        if (!rom || !cpu8::HasBoard(world)) sandbox_.Say(world, "Open a board with one program ROM and one CPU.");
+        else programEditor_.Open(rom.Get<Chip>().assembly);
+        return true;
+    }
+    const bool run = input.WasPressed(pixie::Key::F5) || click(1);
+    const bool clock = input.WasPressed(pixie::Key::F6) || click(2);
+    if (!run && !clock) return false;
+    if (panel.Paused()) panel.TogglePause();
+    sandbox_.cpuRunning = run && !sandbox_.cpuRunning;
+    if (clock && !cpu8::Clock(world, false))
+        sandbox_.Say(world, "Wait for the signals to settle before pressing CLK.");
+    return true;
+}
+
 void LogicSandboxProject::BeforeStep(pixie::World& world, pixie::Camera2D& camera, const pixie::Input& input) {
     menuCursor_ = input.Cursor();
+    if (!MenuVisible() && !pendingImport_ && HandleProgram(world,camera,input)) return;
     if (pendingImport_) {
         // Present one frame before constructing the large bundle on the world's owning thread.
         // A host that steps without rendering can still finish the import.
@@ -243,6 +297,10 @@ void LogicSandboxProject::BeforeStep(pixie::World& world, pixie::Camera2D& camer
         const bool changed = redo ? history_.Redo(world) : history_.Undo(world);
         if (changed) {
             sandbox_.AfterHistory(world);
+            if (cpu8::HasBoard(world)) {
+                sandbox_.SetLesson(FindExample(cpu8::Example));
+                cpu8::Reset(world);
+            }
         }
         sandbox_.Say(world, changed ? (redo ? "Redone." : "Undone.") : "No edit in that direction.");
         return;
@@ -386,8 +444,9 @@ void LogicSandboxProject::Run(pixie::World& world, const Command& command, pixie
             if (!command.example) RememberLast(SavesFolder(Name()), command.save->name);
             PrepareCircuit(world);
             if (command.save->whole) FrameCircuitOverview(world,camera);
-            if (command.example) {
-                sandbox_.SetLesson(command.example);
+            const auto* example = command.example ? command.example : sandbox_.Lesson();
+            if (example) {
+                sandbox_.SetLesson(example);
                 // Start the clocked examples in a known state through their actual clear input.
                 // A quick press stays asserted until the circuit has settled, just like a click.
                 for (const auto entity : added) {
@@ -399,8 +458,8 @@ void LogicSandboxProject::Run(pixie::World& world, const Command& command, pixie
                 }
                 auto& panel = sandbox_.GetPanel();
                 panel.SetShowWires(true);
-                const auto speed = command.example->practice && !command.example->primitive ? 4 * kSignalSpeed : kSignalSpeed;
-                panel.SetSignalSpeed(command.example->Bundle() || command.example->ProcessorLab() ? Panel::kMaxSpeed : speed);
+                const auto speed = example->practice && !example->primitive ? 4 * kSignalSpeed : kSignalSpeed;
+                panel.SetSignalSpeed(example->Bundle() || example->ProcessorLab() ? Panel::kMaxSpeed : speed);
                 if (panel.Paused()) panel.TogglePause();
                 break;
             }
@@ -507,13 +566,16 @@ void LogicSandboxProject::DrawScreen(pixie::World& world, pixie::ScreenCanvas& s
             const pixie::TextStyle style{"assets/inter-regular.ttf", points, color};
             screen.Text(text, {(size.x - screen.MeasureText(text, style).x) * 0.5, size.y * 0.5 + y}, style);
         };
-        line("Opening the modular calculator", -40, 22, {110, 221, 197});
-        line("Connecting 65,944 pieces and 98,018 wires. This can take a moment.", 4, 13, {181, 201, 218});
+        const bool cpu = pendingImport_->example && pendingImport_->example->Cpu8();
+        line(cpu ? "Opening the 8-bit CPU" : "Opening the modular calculator", -40, 22, {110, 221, 197});
+        line(cpu ? "Connecting the program ROM, pipeline and interrupt controller."
+                 : "Connecting 65,944 pieces and 98,018 wires. This can take a moment.", 4, 13, {181, 201, 218});
         loadingFrames_ = 1;
         return;
     }
     sandbox_.DrawScreen(world, screen);
     if (!sandbox_.Catalog().IsOpen()) DrawTelemetry(world, screen);
+    if (programEditor_.IsOpen()) programEditor_.Draw(screen);
 }
 
 pxRect LogicSandboxProject::MenuButtonRect(pxVec2 size, int index) {

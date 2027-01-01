@@ -14,6 +14,7 @@ import hashlib
 import json
 from pathlib import Path
 from instructions import build_instructions, INSTRUCTION_SECTIONS, INTRODUCE_FIRST
+from cpu8 import build_cpu8
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +69,7 @@ class Node:
     x: int = 0
     y: int = 0
     order: int = -1
+    label: str = ""
 
     def size(self):
         if self.kind == "Chip":
@@ -245,7 +247,7 @@ class Circuit:
                        {"Pack": "bus pack", "Unpack": "bus unpack"}.get(p.kind, SAMPLES[base]["name"]))
             data["Transform2D"]["position"] = [p.x, p.y]
             values = data["Piece"]
-            values.update(kind=p.kind, label=p.name, inputs=p.inputs, outputs=p.outputs, portOrder=p.order)
+            values.update(kind=p.kind, label=p.label or p.name, inputs=p.inputs, outputs=p.outputs, portOrder=p.order)
             if p.kind == "Chip":
                 values["width"], values["height"] = p.size()
                 data["Chip"]["name"] = p.name
@@ -923,7 +925,9 @@ def index():
             lines.extend(["## 7. Instruction components", "",
                           "Start with **Examples → Run a 4-bit CPU** and **Examples → Pause a pipeline**. "
                           "The two complete systems also appear as placeable chips in Advanced. "
-                          "See the [processor guide](PROCESSOR.md) for the instruction format, program and timing.", ""])
+                          "See the [processor guide](PROCESSOR.md) for the instruction format, program and timing. "
+                          "Open [Program an 8-bit CPU](CPU8.md) in Examples to combine the pipeline, interrupt controller "
+                          "and programmable instruction slots in a single circuit.", ""])
         heading = f"## {i}. {section}" if i <= 6 else f"### 7.{i-6}. {section}"
         lines.extend([heading, "", "| Component | Tab | Catalog entry | Behavior and limits |",
                       "| --- | --- | --- | --- |"])
@@ -941,4 +945,5 @@ if __name__ == "__main__":
     buses()
     units()
     build_instructions(Circuit)
+    build_cpu8(Circuit)
     index()

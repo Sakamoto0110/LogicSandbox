@@ -330,6 +330,8 @@ void DescribeChips(pixie::ComponentTypes& types) {
         .Tooltip("How much larger it is on its device's face than in the circuit.")
         .Range(0.1, 16.0);
     types.Add<Chip>("Chip")
+        .Field<&Chip::assembly>("assembly")
+        .Tooltip("Original assembly source for a programmable ROM.")
         .Field<&Chip::board>("board")
         .Field<&Chip::contentCenter>("contentCenter")
         .Field<&Chip::locked>("locked")
