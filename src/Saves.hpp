@@ -63,7 +63,7 @@ struct PinCounts {
 };
 PinCounts CountPins(pixie::World& world, std::span<const pixie::Entity> pieces);
 
-// The templates' folder, templates/ in the game's folder of player files; empty when that folder
+// The authoring templates' folder, templates-v2/ in the game's folder of player files; empty when it
 // cannot be made.
 std::filesystem::path TemplatesFolder(std::string_view projectName);
 
@@ -78,10 +78,23 @@ std::string WhyNotTemplate(std::span<const pixie::Entity> pieces);
 SaveReport SaveTemplate(pixie::World& world, const pixie::ComponentTypes& types, std::span<const pixie::Entity> pieces,
                         std::string_view name, const std::filesystem::path& folder);
 
-// The templates in `folder`, by name; files that are not templates are left out.
+// The meta of a set of entities saved at `file` (a template, a circuit), read from the file's head
+// alone, where the engine writes it: a list of large templates or circuits needs no more. Nothing when
+// the head holds no whole meta object (the caller can still read the whole file).
+std::optional<std::string> ReadMetaText(const std::filesystem::path& file);
+
+// The templates in `folder`, by name; files that are not templates are left out. Each is read only as
+// far as its meta (ReadMetaText).
 std::vector<TemplateInfo> ListTemplates(const std::filesystem::path& folder);
 
-// Places the template saved at `file` as a chip at `at` (snapped to the grid), its content under new
-// scene IDs inside it. Returns the chip; none when the file cannot be read.
+// Turns a quarter clockwise (`turn`) or mirrors, in the template of `piece`'s chip saved in `folder`,
+// the same piece: the one at its top of `piece`'s kind at its place there. The template's pieces lie in
+// their file around the middle MakeChip took away: it is found from all of them, matched with the
+// chip's. Nothing to do (ok, said so) when the chip has no template there.
+SaveReport TurnInTemplate(pixie::World& world, pixie::Entity piece, bool turn, const std::filesystem::path& folder);
+
+// Places a template or reusable library circuit at `file` as a chip at `at` (snapped to the grid),
+// its content under new scene IDs inside it. Library references resolve before wrapping the chip.
+// Returns the chip; none when the file/dependencies cannot be read, or it is a whole canvas.
 std::vector<pixie::Entity> PlaceTemplate(pixie::World& world, const pixie::ComponentTypes& types, const std::filesystem::path& file,
                                          pxPoint at);

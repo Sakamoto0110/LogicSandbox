@@ -1,0 +1,913 @@
+{
+  "format": "pixie-entities",
+  "version": 1,
+  "meta": {
+    "kind": "circuit",
+    "name": "decoder 2 to 4",
+    "whole": false,
+    "pieces": 12,
+    "wires": 14,
+    "inputs": 2,
+    "outputs": 4,
+    "uses": [],
+    "device": false
+  },
+  "entities": [
+    {
+      "id": "46fb03e52dde6f90",
+      "name": "output port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [256.0, 168.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Out",
+          "inputs": 1,
+          "on": true,
+          "label": "Y3",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "45ac252bdedbbe28",
+      "name": "AND",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [32.0, 168.0],
+          "rotation": 0.0,
+          "scale": [0.25, 0.25]
+        },
+        "Sprite": {
+          "v": 3,
+          "image": "assets/gate-and-256.png",
+          "region": [0.0, 0.0, 0.0, 0.0],
+          "pivot": [0.5, 0.5],
+          "color": [222, 228, 240, 255],
+          "layer": 0,
+          "filter": "Smooth",
+          "visible": true,
+          "atlas": "",
+          "frameId": "",
+          "animation": "",
+          "animationFps": 0,
+          "material": null
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "And",
+          "inputs": 2,
+          "on": true,
+          "label": "",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "126dcc3b23e217c5",
+      "name": "output port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [256.0, 56.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Out",
+          "inputs": 1,
+          "on": true,
+          "label": "Y2",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "b75d8c1702759bc0",
+      "name": "AND",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [32.0, 56.0],
+          "rotation": 0.0,
+          "scale": [0.25, 0.25]
+        },
+        "Sprite": {
+          "v": 3,
+          "image": "assets/gate-and-256.png",
+          "region": [0.0, 0.0, 0.0, 0.0],
+          "pivot": [0.5, 0.5],
+          "color": [222, 228, 240, 255],
+          "layer": 0,
+          "filter": "Smooth",
+          "visible": true,
+          "atlas": "",
+          "frameId": "",
+          "animation": "",
+          "animationFps": 0,
+          "material": null
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "And",
+          "inputs": 2,
+          "on": true,
+          "label": "",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "067efca23d7a2d83",
+      "name": "output port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [256.0, -56.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Out",
+          "inputs": 1,
+          "on": true,
+          "label": "Y1",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "3e4a9ab17fdf434d",
+      "name": "AND",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [32.0, -56.0],
+          "rotation": 0.0,
+          "scale": [0.25, 0.25]
+        },
+        "Sprite": {
+          "v": 3,
+          "image": "assets/gate-and-256.png",
+          "region": [0.0, 0.0, 0.0, 0.0],
+          "pivot": [0.5, 0.5],
+          "color": [222, 228, 240, 255],
+          "layer": 0,
+          "filter": "Smooth",
+          "visible": true,
+          "atlas": "",
+          "frameId": "",
+          "animation": "",
+          "animationFps": 0,
+          "material": null
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "And",
+          "inputs": 2,
+          "on": true,
+          "label": "",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "2cbfcb36ac217486",
+      "name": "output port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [256.0, -168.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Out",
+          "inputs": 1,
+          "on": true,
+          "label": "Y0",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "4096e4e6bbcf218d",
+      "name": "AND",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [32.0, -168.0],
+          "rotation": 0.0,
+          "scale": [0.25, 0.25]
+        },
+        "Sprite": {
+          "v": 3,
+          "image": "assets/gate-and-256.png",
+          "region": [0.0, 0.0, 0.0, 0.0],
+          "pivot": [0.5, 0.5],
+          "color": [222, 228, 240, 255],
+          "layer": 0,
+          "filter": "Smooth",
+          "visible": true,
+          "atlas": "",
+          "frameId": "",
+          "animation": "",
+          "animationFps": 0,
+          "material": null
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "And",
+          "inputs": 2,
+          "on": true,
+          "label": "",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "2356513cc37ba231",
+      "name": "NOT",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-256.0, 80.0],
+          "rotation": 0.0,
+          "scale": [0.25, 0.25]
+        },
+        "Sprite": {
+          "v": 3,
+          "image": "assets/gate-not-256.png",
+          "region": [0.0, 0.0, 0.0, 0.0],
+          "pivot": [0.5, 0.5],
+          "color": [222, 228, 240, 255],
+          "layer": 0,
+          "filter": "Smooth",
+          "visible": true,
+          "atlas": "",
+          "frameId": "",
+          "animation": "",
+          "animationFps": 0,
+          "material": null
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Not",
+          "inputs": 1,
+          "on": true,
+          "label": "",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "9b87551879224df4",
+      "name": "NOT",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-256.0, -80.0],
+          "rotation": 0.0,
+          "scale": [0.25, 0.25]
+        },
+        "Sprite": {
+          "v": 3,
+          "image": "assets/gate-not-256.png",
+          "region": [0.0, 0.0, 0.0, 0.0],
+          "pivot": [0.5, 0.5],
+          "color": [222, 228, 240, 255],
+          "layer": 0,
+          "filter": "Smooth",
+          "visible": true,
+          "atlas": "",
+          "frameId": "",
+          "animation": "",
+          "animationFps": 0,
+          "material": null
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Not",
+          "inputs": 1,
+          "on": true,
+          "label": "",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "616c68236c410045",
+      "name": "input port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-416.0, 128.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "In",
+          "inputs": 1,
+          "on": false,
+          "label": "A1",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "3e7a64a962780758",
+      "name": "input port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-416.0, -128.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "In",
+          "inputs": 1,
+          "on": false,
+          "label": "A0",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "d5a4309f77103914",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [66.32, 168.0],
+            [230.0, 168.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "45ac252bdedbbe28",
+          "to": "46fb03e52dde6f90",
+          "toPin": 0,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "f249fadb16425a82",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-390.0, 128.0],
+            [-18.32, 128.0],
+            [-18.32, 173.9712],
+            [-2.3200000000000003, 173.9712]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "616c68236c410045",
+          "to": "45ac252bdedbbe28",
+          "toPin": 1,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "fb1d32a15356ee9b",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-390.0, -128.0],
+            [-18.32, -128.0],
+            [-18.32, 162.0288],
+            [-2.3200000000000003, 162.0288]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "3e7a64a962780758",
+          "to": "45ac252bdedbbe28",
+          "toPin": 0,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "eaed0cdff9dccd2b",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [66.32, 56.0],
+            [230.0, 56.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "b75d8c1702759bc0",
+          "to": "126dcc3b23e217c5",
+          "toPin": 0,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "9d71cc8cde8a3792",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-390.0, 128.0],
+            [-18.32, 128.0],
+            [-18.32, 61.9712],
+            [-2.3200000000000003, 61.9712]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "616c68236c410045",
+          "to": "b75d8c1702759bc0",
+          "toPin": 1,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "e825518b8d0dc3e5",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-221.68, -80.0],
+            [-18.32, -80.0],
+            [-18.32, 50.028800000000004],
+            [-2.3200000000000003, 50.028800000000004]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "9b87551879224df4",
+          "to": "b75d8c1702759bc0",
+          "toPin": 0,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "06ce193fd85f2e32",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [66.32, -56.0],
+            [230.0, -56.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "3e4a9ab17fdf434d",
+          "to": "067efca23d7a2d83",
+          "toPin": 0,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "70e418114cf96209",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-221.68, 80.0],
+            [-18.32, 80.0],
+            [-18.32, -50.0288],
+            [-2.3200000000000003, -50.0288]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "2356513cc37ba231",
+          "to": "3e4a9ab17fdf434d",
+          "toPin": 1,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "a50a33f54dfb7946",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-390.0, -128.0],
+            [-18.32, -128.0],
+            [-18.32, -61.971199999999996],
+            [-2.3200000000000003, -61.971199999999996]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "3e7a64a962780758",
+          "to": "3e4a9ab17fdf434d",
+          "toPin": 0,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "2043d85ca76e0e0c",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [66.32, -168.0],
+            [230.0, -168.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "4096e4e6bbcf218d",
+          "to": "2cbfcb36ac217486",
+          "toPin": 0,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "3cbf51d58f7a115f",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-221.68, 80.0],
+            [-18.32, 80.0],
+            [-18.32, -162.0288],
+            [-2.3200000000000003, -162.0288]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "2356513cc37ba231",
+          "to": "4096e4e6bbcf218d",
+          "toPin": 1,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "41e8ac954e329922",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-221.68, -80.0],
+            [-18.32, -80.0],
+            [-18.32, -173.9712],
+            [-2.3200000000000003, -173.9712]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "9b87551879224df4",
+          "to": "4096e4e6bbcf218d",
+          "toPin": 0,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "a27dde4586f1c74d",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-390.0, 128.0],
+            [-306.32, 128.0],
+            [-306.32, 80.0],
+            [-290.32, 80.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "616c68236c410045",
+          "to": "2356513cc37ba231",
+          "toPin": 0,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "5a33b259a1184819",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-390.0, -128.0],
+            [-306.32, -128.0],
+            [-306.32, -80.0],
+            [-290.32, -80.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "3e7a64a962780758",
+          "to": "9b87551879224df4",
+          "toPin": 0,
+          "bends": [],
+          "fromPin": 0
+        }
+      }
+    }
+  ]
+}

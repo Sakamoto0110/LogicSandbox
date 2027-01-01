@@ -35,16 +35,22 @@ inline void Fail(const char* file, int line, const char* expression) {
     ++Registry::Get().failures;
 }
 
-inline int RunAll() {
+// Runs every test, or only those whose name holds `only` when it is not empty.
+inline int RunAll(std::string_view only = {}) {
     Registry& registry = Registry::Get();
+    std::size_t executed = 0;
     for (const auto& test : registry.tests) {
+        if (!only.empty() && test.name.find(only) == std::string_view::npos) {
+            continue;
+        }
+        ++executed;
         const int before = registry.failures;
         test.run();
         std::fprintf(stderr, "[%s] %.*s\n", registry.failures == before ? "pass" : "FAIL",
                      static_cast<int>(test.name.size()), test.name.data());
     }
-    std::fprintf(stderr, "%zu tests, %d failed checks\n", registry.tests.size(), registry.failures);
-    return registry.failures == 0 ? 0 : 1;
+    std::fprintf(stderr, "%zu tests, %d failed checks\n", executed, registry.failures);
+    return registry.failures == 0 && executed != 0 ? 0 : 1;
 }
 
 } // namespace check

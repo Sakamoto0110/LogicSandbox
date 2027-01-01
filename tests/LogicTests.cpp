@@ -133,13 +133,15 @@ TEST(ASignalTakesItsTimeAndAGateAnswersAStepAfter) {
     const pixie::Entity gate = CreatePiece(rig.world, PieceKind::Not, pxPoint(0.0, 0.0));
     const pixie::Entity lamp = CreatePiece(rig.world, PieceKind::Lamp, pxPoint(200.0, -80.0));
     power.Get<Piece>().on = false;
+    // The pieces settle before they are wired, as they would in play.
+    rig.Run(1);
     CreateWire(rig.world, power, gate, 0, {});
     const pixie::Entity out = CreateWire(rig.world, gate, lamp, 0, {});
 
-    // Off into NOT: the NOT gives 1 at the first step, and the 1 runs to the lamp.
-    const double length = pixie::PolylineLength(out.Get<pixie::Path>().points);
-    const int travel = static_cast<int>(std::ceil(length / (kSignalSpeed * Rig::kStep) - 1e-9));
-    // The NOT changes and its change starts and moves in the same step, so it arrives in step `travel`.
+    // Off into NOT: the NOT gave 1 as it settled, and the 1 runs to the lamp from the wire's making.
+    // Every wire takes kWireTime, whatever its length.
+    const int travel = static_cast<int>(std::ceil(kWireTime / Rig::kStep - 1e-9));
+    // The change starts with the wire and moves from the first step, so it arrives in step `travel`.
     CHECK(travel >= 3);
     rig.Run(1);
     CHECK(OutputOf(gate) && !rig.Lit(lamp));
@@ -168,14 +170,17 @@ TEST(ALoopOscillates) {
     Rig rig;
     const pixie::Entity gate = CreatePiece(rig.world, PieceKind::Not, pxPoint(0.0, 0.0));
     const pixie::Entity relay = CreatePiece(rig.world, PieceKind::Relay, pxPoint(96.0, 96.0));
+    // The pieces settle before they are wired, as they would in play: the loop then runs at the wires'
+    // pace from its first change.
+    rig.Run(1);
     CreateWire(rig.world, gate, relay, 0, {});
     CreateWire(rig.world, relay, gate, 0, {pxPoint(160.0, 160.0), pxPoint(-96.0, 160.0)});
     int changes = 0;
     bool last = OutputOf(gate);
-    for (int i = 0; i < 600; ++i) {
+    for (int i = 0; i < 1200; ++i) {
         rig.Run(1);
         changes += OutputOf(gate) != last ? 1 : 0;
         last = OutputOf(gate);
     }
-    CHECK(changes >= 4 && changes < 300);
+    CHECK(changes >= 4 && changes < 600);
 }

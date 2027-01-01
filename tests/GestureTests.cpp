@@ -4,6 +4,36 @@
 #include <cmath>
 #include <numbers>
 
+TEST(GroupDragMovesInternalAndTerminalBendsButKeepsFarExternalBends) {
+    Rig rig;
+    const auto source = CreatePiece(rig.world, PieceKind::Power, {-256.0, 0.0});
+    const auto lamp = CreatePiece(rig.world, PieceKind::Lamp, {0.0, 0.0});
+    const auto outside = CreatePiece(rig.world, PieceKind::Lamp, {256.0, 0.0});
+    const std::vector<pxPoint> bends{{-160.0, -64.0}, {-96.0, -64.0}};
+    const std::vector<pxPoint> externalBends{{-128.0, 96.0}, {128.0, 96.0}};
+    const auto internal = CreateWire(rig.world, source, lamp, 0, bends);
+    const auto external = CreateWire(rig.world, source, outside, 0, externalBends);
+    rig.Run(1);
+    // Box selection includes the internal wire; drag through multiple intermediate cursor positions.
+    rig.DragTo(rig.Screen({-300.0, -100.0}), rig.Screen({40.0, 40.0}));
+    CHECK(rig.Game().Selection(rig.world).size() == 2);
+    rig.DragTo(rig.Screen({-256.0, 0.0}), rig.Screen({-192.0, 64.0}));
+    CHECK(source.Get<pixie::Transform2D>().position == pxPoint(-192.0, 64.0));
+    CHECK(lamp.Get<pixie::Transform2D>().position == pxPoint(64.0, 64.0));
+    for (std::size_t i = 0; i < bends.size(); ++i) {
+        CHECK(internal.Get<Wire>().bends[i] == bends[i] + pxVec2(64.0, 64.0));
+    }
+    CHECK(external.Get<Wire>().bends.front() == externalBends.front() + pxVec2(64.0, 64.0));
+    CHECK(external.Get<Wire>().bends.back() == externalBends.back());
+    CHECK(internal.Get<pixie::Path>().points.front() == GeometryOf(source)->Output()->end);
+    CHECK(internal.Get<pixie::Path>().points.back() == GeometryOf(lamp)->inputs[0].end);
+    // A second drag captures a fresh baseline, without accumulating the previous gesture again.
+    rig.DragTo(rig.Screen({-192.0, 64.0}), rig.Screen({-224.0, 96.0}));
+    CHECK(internal.Get<Wire>().bends[0] == bends[0] + pxVec2(32.0, 96.0));
+    rig.Run(60);
+    CHECK(rig.Lit(lamp) && rig.Lit(outside));
+}
+
 // The whole of stage 1 with the player's gestures: pieces placed from the hotbar's keys and its
 // slots, wired through a bend, a source switched off and on, and the lamp lit.
 TEST(GesturesLightTheLamp) {

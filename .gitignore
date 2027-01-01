@@ -1,7 +1,15 @@
 # Made by the build: the engine's and the game's binaries.
 build/
 bin/
+dist/
+worktrees/
+tmp/
+__pycache__/
 # Made by Visual Studio when it opens the folder.
 .vs/
 # The editor's panel layout, written where it runs.
 imgui.ini
+# The demos' saves and the templates logic-tests --write-saves makes: kept out of the repository
+# for now, on disk as they are.
+examples/saves/
+examples/templates/

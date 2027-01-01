@@ -2,7 +2,7 @@
 
 #include "GatesJson.hpp"
 
-#include "pixie/Log.hpp"
+#include "pixie/core/Log.hpp"
 
 #include <nlohmann/json.hpp>
 

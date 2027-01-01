@@ -1,0 +1,31 @@
+{
+  "format": "pixie-entities",
+  "version": 1,
+  "meta": {
+    "kind": "circuit",
+    "name": "sr latch",
+    "whole": false,
+    "pieces": 7,
+    "wires": 8,
+    "inputs": 2,
+    "outputs": 2,
+    "uses": []
+  },
+  "entities": [
+    {"id":"455c939276b54d5d","name":"NOR","components":{"Transform2D":{"v":1,"position":[-16.0,-64.0],"rotation":0.0,"scale":[0.25,0.25]},"Sprite":{"v":1,"image":"assets/gate-nor-256.png","region":[0.0,0.0,0.0,0.0],"pivot":[0.5,0.5],"color":[222,228,240,255],"layer":0,"filter":"Smooth","visible":true},"Piece":{"v":1,"kind":"Nor","inputs":2,"on":true,"label":"","period":0.5,"outputs":1,"value":-1,"width":0.0,"height":0.0}}},
+    {"id":"5945b448d71abced","name":"NOR","components":{"Transform2D":{"v":1,"position":[-16.0,64.0],"rotation":0.0,"scale":[0.25,0.25]},"Sprite":{"v":1,"image":"assets/gate-nor-256.png","region":[0.0,0.0,0.0,0.0],"pivot":[0.5,0.5],"color":[222,228,240,255],"layer":0,"filter":"Smooth","visible":true},"Piece":{"v":1,"kind":"Nor","inputs":2,"on":true,"label":"","period":0.5,"outputs":1,"value":-1,"width":0.0,"height":0.0}}},
+    {"id":"03671f83188513f4","name":"input port","components":{"Transform2D":{"v":1,"position":[-240.0,-69.9712],"rotation":0.0,"scale":[1.0,1.0]},"Piece":{"v":1,"kind":"In","inputs":1,"on":false,"label":"R","period":0.5,"outputs":1,"value":-1,"width":0.0,"height":0.0}}},
+    {"id":"408e2e6c916223ba","name":"input port","components":{"Transform2D":{"v":1,"position":[-240.0,69.97120000000001],"rotation":0.0,"scale":[1.0,1.0]},"Piece":{"v":1,"kind":"In","inputs":1,"on":false,"label":"S","period":0.5,"outputs":1,"value":-1,"width":0.0,"height":0.0}}},
+    {"id":"3b64ffbfa116b1e0","name":"output port","components":{"Transform2D":{"v":1,"position":[240.0,-64.0],"rotation":0.0,"scale":[1.0,1.0]},"Piece":{"v":1,"kind":"Out","inputs":1,"on":true,"label":"Q","period":0.5,"outputs":1,"value":-1,"width":0.0,"height":0.0}}},
+    {"id":"996205917fae9393","name":"output port","components":{"Transform2D":{"v":1,"position":[240.0,64.0],"rotation":0.0,"scale":[1.0,1.0]},"Piece":{"v":1,"kind":"Out","inputs":1,"on":true,"label":"nQ","period":0.5,"outputs":1,"value":-1,"width":0.0,"height":0.0}}},
+    {"id":"2070f297581d2608","name":"splitter","components":{"Transform2D":{"v":1,"position":[80.0,-16.0],"rotation":0.0,"scale":[-1.0,1.0]},"Shape":{"v":1,"kind":"Ring","size":[12.0,12.0],"color":[222,228,240,255],"visible":true},"Piece":{"v":1,"kind":"Splitter","inputs":2,"on":true,"label":"","period":0.5,"outputs":1,"value":-1,"width":0.0,"height":0.0}}},
+    {"id":"e12e0d288498bc1c","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[-214.0,-69.9712],[-43.766400000000004,-69.9712]],"width":9.745511669216573e-05,"cornerRadius":8.0,"color":[255,210,74,255],"fillColor":[255,210,74,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"03671f83188513f4","to":"455c939276b54d5d","toPin":0,"bends":[],"fromPin":0}}},
+    {"id":"f14cb9c584e4cde6","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[-214.0,69.97120000000001],[-43.766400000000004,69.97120000000001]],"width":9.745511669216573e-05,"cornerRadius":8.0,"color":[92,104,128,255],"fillColor":[92,104,128,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"408e2e6c916223ba","to":"5945b448d71abced","toPin":1,"bends":[],"fromPin":0}}},
+    {"id":"3d4eec71278a47e8","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[18.32,-64.0],[214.0,-64.0]],"width":9.745511669216573e-05,"cornerRadius":8.0,"color":[92,104,128,255],"fillColor":[92,104,128,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"455c939276b54d5d","to":"3b64ffbfa116b1e0","toPin":0,"bends":[],"fromPin":0}}},
+    {"id":"c5bc37b09529fe9a","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[18.32,64.0],[214.0,64.0]],"width":9.745511669216573e-05,"cornerRadius":8.0,"color":[255,210,74,255],"fillColor":[255,210,74,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"5945b448d71abced","to":"996205917fae9393","toPin":0,"bends":[],"fromPin":0}}},
+    {"id":"bba428b6e31bca83","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[18.32,-64.0],[80.0,-64.0],[80.0,-38.0]],"width":9.745511669216573e-05,"cornerRadius":8.0,"color":[92,104,128,255],"fillColor":[92,104,128,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"455c939276b54d5d","to":"2070f297581d2608","toPin":1,"bends":[[80.0,-64.0]],"fromPin":0}}},
+    {"id":"0a2f4cdd4684cbdd","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[80.0,6.0],[80.0,32.0],[-112.0,32.0],[-112.0,58.028800000000004],[-43.766400000000004,58.028800000000004]],"width":9.745511669216573e-05,"cornerRadius":8.0,"color":[92,104,128,255],"fillColor":[92,104,128,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"2070f297581d2608","to":"5945b448d71abced","toPin":0,"bends":[[80.0,32.0],[-112.0,32.0],[-112.0,58.028800000000004]],"fromPin":1}}},
+    {"id":"18092cd0373e56c1","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[18.32,64.0],[144.0,64.0],[144.0,-16.0],[102.0,-16.0]],"width":9.745511669216573e-05,"cornerRadius":8.0,"color":[255,210,74,255],"fillColor":[255,210,74,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"5945b448d71abced","to":"2070f297581d2608","toPin":0,"bends":[[144.0,64.0],[144.0,-16.0]],"fromPin":0}}},
+    {"id":"5b7f5040cfd45bef","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[58.0,-16.0],[-144.0,-16.0],[-144.0,-58.0288],[-43.766400000000004,-58.0288]],"width":9.745511669216573e-05,"cornerRadius":8.0,"color":[255,210,74,255],"fillColor":[255,210,74,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"2070f297581d2608","to":"455c939276b54d5d","toPin":1,"bends":[[-144.0,-16.0],[-144.0,-58.0288]],"fromPin":0}}}
+  ]
+}

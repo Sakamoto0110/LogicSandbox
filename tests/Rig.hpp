@@ -7,8 +7,9 @@
 #include "Pieces.hpp"
 #include "Signals.hpp"
 #include "Wires.hpp"
+#include "Telemetry.hpp"
 
-#include "pixie/PathRenderer.hpp"
+#include "pixie/render/2d/PathRenderer.hpp"
 #include "pixie/runtime/ComponentTypes.hpp"
 #include "pixie/runtime/Path.hpp"
 #include "pixie/runtime/Transform2D.hpp"
@@ -26,11 +27,23 @@ struct Rig {
     pixie::Camera2D camera;
     pixie::Input input;
 
-    Rig() {
+    // Only tests which opt in restore the circuit last saved. The game starts empty.
+    explicit Rig(bool reopen = false, bool initializeLibrary = false, bool telemetry = false) {
         pixie::DescribeRuntimeComponents(types);
         project.Describe(types);
         camera.SetViewport({1280, 720});
+        project.SetReopenLast(reopen);
+        project.SetInitializeLibrary(initializeLibrary);
+        project.SetMenusEnabled(false);
         project.Build(world, camera);
+        TelemetryOf(world).visible = telemetry;
+        world.GetTelemetry().SetEnabled(telemetry);
+        // Keep legacy numeric-panel fixtures explicit; the player defaults to circuit controls.
+        project.GetSandbox().GetPanel().SetNumberToolsVisible(true);
+        // One signal step per frame, the same speed as a new player workbench.
+        project.GetSandbox().GetPanel().SetSignalSpeed(kSignalSpeed);
+        // Tests explicitly run; the interactive player starts paused at 1x.
+        if (project.GetSandbox().GetPanel().Paused()) project.GetSandbox().GetPanel().TogglePause();
     }
 
     Sandbox& Game() { return project.GetSandbox(); }
@@ -69,6 +82,20 @@ struct Rig {
         Frame();
     }
 
+    // Click a save through the browser's actual input path, opening its group and scrolling as needed.
+    void ClickSave(std::size_t index) {
+        auto& browser = Game().GetLoadBrowser();
+        const auto group = LoadBrowser::GroupOf(Game().Saves()[index]);
+        Press(pixie::Key::Home);
+        if (!browser.Expanded(group)) {
+            for (std::size_t page = 0; page <= browser.Rows().size() && !browser.GroupRect(group); ++page) Press(pixie::Key::PageDown);
+            if (const auto header = browser.GroupRect(group)) Click({header->x + 8.0, header->y + 8.0});
+        }
+        Press(pixie::Key::Home);
+        for (std::size_t page = 0; page <= browser.Rows().size() && !browser.SaveRect(index); ++page) Press(pixie::Key::PageDown);
+        if (const auto row = browser.SaveRect(index)) Click({row->x + 8.0, row->y + 8.0});
+    }
+
     void Press(pixie::Key key) {
         input.SetKey(static_cast<int>(key), true);
         Frame();
@@ -95,9 +122,10 @@ struct Rig {
     // Chooses `kind` with its key (or its hotbar slot) and clicks at `at`, in world units.
     pixie::Entity Place(PieceKind kind, pxPoint at) {
         int slot = 0;
-        while (Sandbox::kHotbar[static_cast<std::size_t>(slot)] != kind) {
+        while (slot < Sandbox::kHotbarCount && Sandbox::kHotbar[static_cast<std::size_t>(slot)] != kind) {
             ++slot;
         }
+        if (slot == Sandbox::kHotbarCount) return {};
         if (slot < 9) {
             Press(static_cast<pixie::Key>(static_cast<int>(pixie::Key::Num1) + slot));
         } else {
@@ -106,6 +134,8 @@ struct Rig {
         }
         Click(Screen(at));
         Press(pixie::Key::Escape);
+        // A step passes, as between a player's gestures: the new piece settles before it is wired.
+        Run(1);
         const auto selection = Game().Selection(world);
         return selection.empty() ? pixie::Entity{} : selection.front();
     }

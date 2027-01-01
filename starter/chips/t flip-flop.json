@@ -1,0 +1,32 @@
+{
+  "format": "pixie-entities",
+  "version": 1,
+  "meta": {
+    "kind": "circuit",
+    "name": "t flip-flop",
+    "whole": false,
+    "pieces": 7,
+    "wires": 7,
+    "inputs": 3,
+    "outputs": 2,
+    "uses": [
+      "dff"
+    ]
+  },
+  "entities": [
+    {"id":"eeb5259ffd4dfd14","name":"output port","components":{"Transform2D":{"v":1,"position":[375.1492607212398,32.0],"rotation":0.0,"scale":[1.0,1.0]},"Piece":{"v":1,"kind":"Out","inputs":1,"on":true,"label":"nQ","period":0.5,"outputs":1,"value":-1,"width":0.0,"height":0.0}}},
+    {"id":"671ea3fc38b159c4","name":"output port","components":{"Transform2D":{"v":1,"position":[375.1492607212398,8.0],"rotation":0.0,"scale":[1.0,1.0]},"Piece":{"v":1,"kind":"Out","inputs":1,"on":true,"label":"Q","period":0.5,"outputs":1,"value":-1,"width":0.0,"height":0.0}}},
+    {"id":"80b882055e6ac545","name":"input port","components":{"Transform2D":{"v":1,"position":[-375.1492607212398,44.0],"rotation":0.0,"scale":[1.0,1.0]},"Piece":{"v":1,"kind":"In","inputs":1,"on":false,"label":"CLR","period":0.5,"outputs":1,"value":-1,"width":0.0,"height":0.0}}},
+    {"id":"d0f4d7ee1e7082dd","name":"input port","components":{"Transform2D":{"v":1,"position":[-375.1492607212398,20.0],"rotation":0.0,"scale":[1.0,1.0]},"Piece":{"v":1,"kind":"In","inputs":1,"on":false,"label":"CLK","period":0.5,"outputs":1,"value":-1,"width":0.0,"height":0.0}}},
+    {"id":"7c4dcd62fcefdbce","name":"input port","components":{"Transform2D":{"v":1,"position":[-241.14926072123978,1.9712000000000032],"rotation":0.0,"scale":[1.0,1.0]},"Piece":{"v":1,"kind":"In","inputs":1,"on":false,"label":"T","period":0.5,"outputs":1,"value":-1,"width":0.0,"height":0.0}}},
+    {"id":"0984fccb874de607","name":"XOR","components":{"Transform2D":{"v":1,"position":[-123.79246072123982,-4.0],"rotation":0.0,"scale":[0.25,0.25]},"Sprite":{"v":1,"image":"assets/gate-xor-256.png","region":[0.0,0.0,0.0,0.0],"pivot":[0.5,0.5],"color":[222,228,240,255],"layer":0,"filter":"Smooth","visible":true},"Piece":{"v":1,"kind":"Xor","inputs":2,"on":true,"label":"","period":0.5,"outputs":1,"value":-1,"width":0.0,"height":0.0}}},
+    {"id":"3c457bddfa930945","name":"dff","components":{"Transform2D":{"v":1,"position":[102.83839999999998,20.0],"rotation":0.0,"scale":[1.0,1.0]},"Piece":{"v":1,"kind":"Chip","inputs":3,"on":true,"label":"dff","period":0.5,"outputs":2,"value":-1,"width":268.6217214424796,"height":0.0},"Chip":{"v":1,"name":"dff","contentScale":0.09923743862947874,"device":false}}},
+    {"id":"9bfc98827f42ab57","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[247.14926072123978,32.0],[349.1492607212398,32.0]],"width":0.006031237274271985,"cornerRadius":8.0,"color":[255,210,74,255],"fillColor":[255,210,74,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"3c457bddfa930945","to":"eeb5259ffd4dfd14","toPin":0,"bends":[],"fromPin":1}}},
+    {"id":"27102706ec4c279b","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[247.14926072123978,8.0],[349.1492607212398,8.0]],"width":0.006031237274271985,"cornerRadius":8.0,"color":[92,104,128,255],"fillColor":[92,104,128,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"3c457bddfa930945","to":"671ea3fc38b159c4","toPin":0,"bends":[],"fromPin":0}}},
+    {"id":"a7408da40fe45058","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[247.14926072123978,8.0],[263.1492607212398,8.0],[263.1492607212398,-64.0],[-175.14926072123978,-64.0],[-175.14926072123978,-9.9712],[-151.1492607212398,-9.9712]],"width":0.006031237274271985,"cornerRadius":8.0,"color":[92,104,128,255],"fillColor":[92,104,128,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"3c457bddfa930945","to":"0984fccb874de607","toPin":0,"bends":[[263.1492607212398,-64.0],[-175.14926072123978,-64.0],[-175.14926072123978,-9.9712]],"fromPin":0}}},
+    {"id":"244cbf6c4f856dd7","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[-349.1492607212398,44.0],[-41.47246072123983,44.0]],"width":0.006031237274271985,"cornerRadius":8.0,"color":[92,104,128,255],"fillColor":[92,104,128,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"80b882055e6ac545","to":"3c457bddfa930945","toPin":2,"bends":[],"fromPin":0}}},
+    {"id":"1fe138a50f6041ef","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[-349.1492607212398,20.0],[-41.47246072123983,20.0]],"width":0.006031237274271985,"cornerRadius":8.0,"color":[255,210,74,255],"fillColor":[255,210,74,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"d0f4d7ee1e7082dd","to":"3c457bddfa930945","toPin":1,"bends":[],"fromPin":0}}},
+    {"id":"0d9534ee254d1449","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[-215.14926072123978,1.9712000000000032],[-151.1492607212398,1.9712000000000032]],"width":0.006031237274271985,"cornerRadius":8.0,"color":[255,210,74,255],"fillColor":[255,210,74,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"7c4dcd62fcefdbce","to":"0984fccb874de607","toPin":1,"bends":[],"fromPin":0}}},
+    {"id":"eed3ec1a97962509","name":"wire","components":{"Transform2D":{"v":1,"position":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0]},"Path":{"v":1,"points":[[-89.47246072123983,-4.0],[-41.47246072123983,-4.0]],"width":0.006031237274271985,"cornerRadius":8.0,"color":[255,210,74,255],"fillColor":[255,210,74,255],"fill":1.0,"visible":true},"Wire":{"v":1,"from":"0984fccb874de607","to":"3c457bddfa930945","toPin":0,"bends":[],"fromPin":0}}}
+  ]
+}

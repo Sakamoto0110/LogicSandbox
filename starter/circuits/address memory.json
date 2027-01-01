@@ -1,0 +1,896 @@
+{
+  "format": "pixie-entities",
+  "version": 1,
+  "meta": {
+    "kind": "circuit",
+    "name": "address memory",
+    "whole": true,
+    "pieces": 14,
+    "wires": 13,
+    "inputs": 7,
+    "outputs": 4,
+    "uses": ["ram 4x4"],
+    "device": true
+  },
+  "entities": [
+    {
+      "id": "054bcd3dc2137a29",
+      "name": "output port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [336.0, 120.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Out",
+          "inputs": 1,
+          "on": true,
+          "label": "Q3",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "efe1bb630530cf36",
+      "name": "output port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [336.0, 40.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Out",
+          "inputs": 1,
+          "on": true,
+          "label": "Q2",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "64c4a1f744482667",
+      "name": "output port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [336.0, -40.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Out",
+          "inputs": 1,
+          "on": true,
+          "label": "Q1",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "660325059d9f51d2",
+      "name": "output port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [336.0, -120.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Out",
+          "inputs": 1,
+          "on": true,
+          "label": "Q0",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "9f64a1e476dff546",
+      "name": "button",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-432.0, 192.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Button",
+          "inputs": 0,
+          "on": true,
+          "label": "CLR",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "3d6d9a8a0f14ed01",
+      "name": "button",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-304.0, 144.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Button",
+          "inputs": 0,
+          "on": true,
+          "label": "CLK",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "13750b4a292f9591",
+      "name": "input port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-432.0, 96.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "In",
+          "inputs": 1,
+          "on": false,
+          "label": "WE",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "60ff36c222984632",
+      "name": "input port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-304.0, 48.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "In",
+          "inputs": 1,
+          "on": false,
+          "label": "D3",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "b76645a0b2ae728f",
+      "name": "input port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-432.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "In",
+          "inputs": 1,
+          "on": true,
+          "label": "D2",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "dc5cfc4136980098",
+      "name": "input port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-304.0, -48.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "In",
+          "inputs": 1,
+          "on": false,
+          "label": "D1",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "d9d2a557fd3ecd2d",
+      "name": "input port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-432.0, -96.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "In",
+          "inputs": 1,
+          "on": true,
+          "label": "D0",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "5c8f1d4a8ad92bbf",
+      "name": "input port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-304.0, -144.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "In",
+          "inputs": 1,
+          "on": false,
+          "label": "A1",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "81c48ded3de14c78",
+      "name": "input port",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [-432.0, -192.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "In",
+          "inputs": 1,
+          "on": false,
+          "label": "A0",
+          "period": 0.5,
+          "outputs": 1,
+          "value": -1,
+          "width": 0.0,
+          "height": 0.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        }
+      }
+    },
+    {
+      "id": "6a6ccfea0c9fe3f1",
+      "name": "ram 4x4",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Piece": {
+          "v": 1,
+          "kind": "Chip",
+          "inputs": 9,
+          "on": true,
+          "label": "ram 4x4",
+          "period": 0.5,
+          "outputs": 4,
+          "value": -1,
+          "width": 272.0,
+          "height": 280.0,
+          "inputPositions": [],
+          "outputPositions": [],
+          "portOrder": -1
+        },
+        "Chip": {
+          "v": 1,
+          "board": false,
+          "contentCenter": [0.0, 0.0],
+          "locked": true,
+          "name": "ram 4x4",
+          "contentScale": 0.14761904761904762,
+          "device": false
+        }
+      }
+    },
+    {
+      "id": "c0b8ecd1682028f2",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [146.0, 36.0],
+            [200.0, 36.0],
+            [200.0, 120.0],
+            [310.0, 120.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "6a6ccfea0c9fe3f1",
+          "to": "054bcd3dc2137a29",
+          "toPin": 0,
+          "bends": [
+            [200.0, 36.0],
+            [200.0, 120.0]
+          ],
+          "fromPin": 3
+        }
+      }
+    },
+    {
+      "id": "64b39dbbcd077d22",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [146.0, 12.0],
+            [240.0, 12.0],
+            [240.0, 40.0],
+            [310.0, 40.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "6a6ccfea0c9fe3f1",
+          "to": "efe1bb630530cf36",
+          "toPin": 0,
+          "bends": [
+            [240.0, 12.0],
+            [240.0, 40.0]
+          ],
+          "fromPin": 2
+        }
+      }
+    },
+    {
+      "id": "d7bf3508c7ec7111",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [146.0, -12.0],
+            [240.0, -12.0],
+            [240.0, -40.0],
+            [310.0, -40.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "6a6ccfea0c9fe3f1",
+          "to": "64c4a1f744482667",
+          "toPin": 0,
+          "bends": [
+            [240.0, -12.0],
+            [240.0, -40.0]
+          ],
+          "fromPin": 1
+        }
+      }
+    },
+    {
+      "id": "3fff16aeb8dfceae",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [146.0, -36.0],
+            [200.0, -36.0],
+            [200.0, -120.0],
+            [310.0, -120.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "6a6ccfea0c9fe3f1",
+          "to": "660325059d9f51d2",
+          "toPin": 0,
+          "bends": [
+            [200.0, -36.0],
+            [200.0, -120.0]
+          ],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "0137067d4135805f",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-404.0, 192.0],
+            [-184.0, 192.0],
+            [-184.0, 96.0],
+            [-146.0, 96.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "9f64a1e476dff546",
+          "to": "6a6ccfea0c9fe3f1",
+          "toPin": 8,
+          "bends": [
+            [-184.0, 192.0],
+            [-184.0, 96.0]
+          ],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "d3d132c0a599cfe6",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-276.0, 144.0],
+            [-200.0, 144.0],
+            [-200.0, 72.0],
+            [-146.0, 72.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "3d6d9a8a0f14ed01",
+          "to": "6a6ccfea0c9fe3f1",
+          "toPin": 7,
+          "bends": [
+            [-200.0, 144.0],
+            [-200.0, 72.0]
+          ],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "3541d2e29b687cb3",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-406.0, 96.0],
+            [-216.0, 96.0],
+            [-216.0, 48.0],
+            [-146.0, 48.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "13750b4a292f9591",
+          "to": "6a6ccfea0c9fe3f1",
+          "toPin": 6,
+          "bends": [
+            [-216.0, 96.0],
+            [-216.0, 48.0]
+          ],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "9b3e6a270f563af6",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-278.0, 48.0],
+            [-232.0, 48.0],
+            [-232.0, 24.0],
+            [-146.0, 24.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "60ff36c222984632",
+          "to": "6a6ccfea0c9fe3f1",
+          "toPin": 5,
+          "bends": [
+            [-232.0, 48.0],
+            [-232.0, 24.0]
+          ],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "0292250988918ecf",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-406.0, 0.0],
+            [-146.0, 0.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "b76645a0b2ae728f",
+          "to": "6a6ccfea0c9fe3f1",
+          "toPin": 4,
+          "bends": [
+            [-248.0, 0.0],
+            [-248.0, 0.0]
+          ],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "f1a4cdfe8cf251ed",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-278.0, -48.0],
+            [-232.0, -48.0],
+            [-232.0, -24.0],
+            [-146.0, -24.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "dc5cfc4136980098",
+          "to": "6a6ccfea0c9fe3f1",
+          "toPin": 3,
+          "bends": [
+            [-232.0, -48.0],
+            [-232.0, -24.0]
+          ],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "82dfb586c397a3c7",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-406.0, -96.0],
+            [-216.0, -96.0],
+            [-216.0, -48.0],
+            [-146.0, -48.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "d9d2a557fd3ecd2d",
+          "to": "6a6ccfea0c9fe3f1",
+          "toPin": 2,
+          "bends": [
+            [-216.0, -96.0],
+            [-216.0, -48.0]
+          ],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "bd0b2cd78ffed801",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-278.0, -144.0],
+            [-200.0, -144.0],
+            [-200.0, -72.0],
+            [-146.0, -72.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "5c8f1d4a8ad92bbf",
+          "to": "6a6ccfea0c9fe3f1",
+          "toPin": 1,
+          "bends": [
+            [-200.0, -144.0],
+            [-200.0, -72.0]
+          ],
+          "fromPin": 0
+        }
+      }
+    },
+    {
+      "id": "9e6e982d6ba240fd",
+      "name": "wire",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [0.0, 0.0],
+          "rotation": 0.0,
+          "scale": [1.0, 1.0]
+        },
+        "Path": {
+          "v": 1,
+          "points": [
+            [-406.0, -192.0],
+            [-184.0, -192.0],
+            [-184.0, -96.0],
+            [-146.0, -96.0]
+          ],
+          "width": 3.0,
+          "cornerRadius": 8.0,
+          "color": [92, 104, 128, 255],
+          "fillColor": [92, 104, 128, 255],
+          "fill": 0.0,
+          "visible": true
+        },
+        "Wire": {
+          "v": 1,
+          "from": "81c48ded3de14c78",
+          "to": "6a6ccfea0c9fe3f1",
+          "toPin": 0,
+          "bends": [
+            [-184.0, -192.0],
+            [-184.0, -96.0]
+          ],
+          "fromPin": 0
+        }
+      }
+    }
+  ]
+}

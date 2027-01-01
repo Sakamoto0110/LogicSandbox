@@ -82,11 +82,11 @@ TEST(TheWiringRules) {
     CHECK(CheckWire(rig.world, a, gate, 1, route(a, gate, 1)) == WireProblem::None);
     CHECK(CheckWire(rig.world, a, other, 0, route(a, other, 0)) == WireProblem::None);
 
-    // From b, straight up through a's wire to the OR above it, crosses.
+    // From b, straight up through a's wire to the OR above it: it crosses, and is made all the same.
     const std::vector<pxPoint> across =
         RouteWire(*GeometryOf(b)->Output(), std::vector<pxPoint>{pxPoint(-160.0, -160.0)}, GeometryOf(other)->inputs[1]);
     CHECK(PolylinesTouch(across, rig.world.Wrap(WireInto(rig.world, gate, 0).Id()).Get<pixie::Path>().points));
-    CHECK(CheckWire(rig.world, b, other, 1, across) == WireProblem::Crosses);
+    CHECK(CheckWire(rig.world, b, other, 1, across) == WireProblem::None);
 }
 
 TEST(MovingAPieceRoutesItsWiresAgain) {

@@ -90,8 +90,7 @@ bool LoadByMenu(Rig& rig, std::string_view name) {
     const std::vector<SaveInfo> saves = rig.Game().Saves();
     for (std::size_t i = 0; i < saves.size(); ++i) {
         if (saves[i].name == name && !saves[i].bundle) {
-            const pxRect r = Sandbox::MenuRowRect(static_cast<int>(i));
-            rig.Click(pxPoint(r.x + 8.0, r.y + 8.0));
+            rig.ClickSave(i);
             return true;
         }
     }
@@ -114,7 +113,7 @@ TEST(ASavedCircuitLoadsAsItWas) {
     const Snapshot saved = Take(rig.world);
 
     SaveAs(rig, "demo");
-    CHECK(rig.Game().Message().starts_with("Saved \"demo\"") && std::filesystem::is_regular_file(Saves() / "circuits" / "demo.json"));
+    CHECK(rig.Game().Message().starts_with("Saved \"demo\"") && LibraryFile(Saves(), "demo") == Saves() / "circuits" / "demo.json");
 
     // Changes: the gate removed, a new gate, and a wire being drawn.
     RemovePiece(rig.world, Find(rig, PieceKind::And));

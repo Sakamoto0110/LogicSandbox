@@ -3,26 +3,53 @@
 // rendered into a hidden window's render target and saved as a PNG.
 //
 //   logic-shot <project folder> <out.png> [--zoom <z>] [--center <x>,<y>] [--seconds <s>]
-//              [--size <width>x<height>] [--frames <n>]
+//              [--size <width>x<height>] [--frames <n>] [--pinpad <keys>] [--wires on|off]
+//              [--inside <chip>/<chip>/...] [--reveal <chip>/<chip>/...] [--hover <x>,<y>]
+//              [--reopen-last on|off] [--example <circuit name>]
+//              [--catalog basic|intermediate|advanced|examples] [--search <text>] [--paused on|off]
+// Use PIXIE_USER_DATA with a private save snapshot when reopening for benchmarks.
+//
+// With --hover, the cursor rests on that point of the World, in world units, for the picture: what the
+// game shows under it shows (a junction's wires and tooltip, a slot's name).
+//
+// With --pinpad, the first pinpad in the scene is pressed each key of <keys> in turn: a digit, C, or
+// K for OK; A presses the button labelled AC and = the one labelled compute, - switches the In port
+// or the power source labelled SUB on and + off, each once what came before it has been sent and nothing is left to
+// happen in the circuit.
+//
+// With --wires off, the wires are hidden, as the panel's checkbox hides them.
+//
+// With --inside, the picture is taken in the inside view, as the gears go in: the first chip at the
+// top named the first name, then the first chip in it named the next, and so on, framed as the game
+// frames it unless --zoom or --center say otherwise.
+//
+// With --reveal, the chips named are revealed in place, as their gears would: the first chip at the
+// top named the first name, then the first chip in it named the next, and so on; several such paths
+// apart by commas.
 //
 // With --frames, it also times n frames at that zoom, the steps and the drawing apart, and prints
 // the average of each.
 
-#include "pixie/GlLoader.hpp"
-#include "pixie/Image.hpp"
+#include "pixie/platform/Window.hpp"
+#include "pixie/render/RenderTarget.hpp"
+#include "pixie/render/Screenshot.hpp"
+#include "pixie/render/gl/GlLoader.hpp"
 #include "pixie/runtime/Project.hpp"
 #include "pixie/runtime/ProjectSession.hpp"
+#include "pixie/runtime/World.hpp"
 
-#include <GLFW/glfw3.h>
+#include "Chips.hpp"
+#include "CircuitBoard.hpp"
+#include "Pieces.hpp"
+#include "LogicSandboxProject.hpp"
+#include "Wires.hpp"
 
-#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 int main(int argc, char** argv) {
     if (argc < 3) {
@@ -32,14 +59,30 @@ int main(int argc, char** argv) {
     double zoom = 1.0;
     double seconds = 3.0;
     int frames = 0;
+    bool wires = true;
+    bool reopenLast = false;
+    bool paused = false;
+    const CatalogEntry* example = nullptr;
+    std::optional<CatalogPage> catalog;
+    std::string_view search;
     pxPoint center(0.0, 0.0);
     int width = 1280;
     int height = 720;
+    std::string_view keys;
+    std::string_view inside;
+    std::string_view reveal;
+    bool framed = false;
+    std::optional<pxPoint> hover;
     for (int i = 3; i + 1 < argc; i += 2) {
         const std::string_view option = argv[i];
         const char* value = argv[i + 1];
         if (option == "--zoom") {
             zoom = std::atof(value);
+            framed = true;
+        } else if (option == "--inside") {
+            inside = value;
+        } else if (option == "--reveal") {
+            reveal = value;
         } else if (option == "--frames") {
             frames = std::atoi(value);
         } else if (option == "--seconds") {
@@ -49,7 +92,34 @@ int main(int argc, char** argv) {
             const double x = std::strtod(value, &rest);
             if (rest != nullptr && *rest == ',') {
                 center = pxPoint(x, std::strtod(rest + 1, nullptr));
+                framed = true;
             }
+        } else if (option == "--hover") {
+            char* rest = nullptr;
+            const double x = std::strtod(value, &rest);
+            if (rest != nullptr && *rest == ',') {
+                hover = pxPoint(x, std::strtod(rest + 1, nullptr));
+            }
+        } else if (option == "--example") {
+            example = FindExample(value);
+            if (!example) { std::fprintf(stderr, "unknown example: %s\n", value); return 2; }
+        } else if (option == "--catalog") {
+            const std::string_view page = value;
+            if (page == "basic" || page == "basics") catalog = CatalogPage::Basic;
+            else if (page == "intermediate") catalog = CatalogPage::Intermediate;
+            else if (page == "advanced") catalog = CatalogPage::Advanced;
+            else if (page == "examples") catalog = CatalogPage::Examples;
+            else return 2;
+        } else if (option == "--search") {
+            search = value;
+        } else if (option == "--paused") {
+            paused = std::string_view(value) == "on";
+        } else if (option == "--reopen-last") {
+            reopenLast = std::string_view(value) == "on";
+        } else if (option == "--wires") {
+            wires = std::string_view(value) != "off";
+        } else if (option == "--pinpad") {
+            keys = value;
         } else if (option == "--size") {
             char* rest = nullptr;
             width = static_cast<int>(std::strtol(value, &rest, 10));
@@ -62,33 +132,178 @@ int main(int argc, char** argv) {
         }
     }
 
-    if (!glfwInit()) {
+    if (example && reopenLast) return 2;
+    pixie::Window window;
+    if (!window.Create(width, height, "logic-shot", false)) {
         return 1;
     }
-    glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
-    GLFWwindow* window = glfwCreateWindow(width, height, "logic-shot", nullptr, nullptr);
-    if (window == nullptr) {
-        glfwTerminate();
-        return 1;
-    }
-    glfwMakeContextCurrent(window);
+    window.MakeCurrent();
     int result = 1;
     if (pixie::LoadGl()) {
         pixie::ProjectSession session(pixie::CreateProject(), pixie::SessionSettings{});
+        // Open the project scene by default; reopening a saved circuit is explicit.
+        if (auto* game = dynamic_cast<LogicSandboxProject*>(&session.GetProject())) {
+            game->SetReopenLast(reopenLast);
+            game->SetMenusEnabled(false);
+        }
         if (!session.OpenProject(argv[1]) || !session.Start({width, height}) || !session.Play()) {
             std::fprintf(stderr, "cannot open %s: %s\n", argv[1], session.Error().c_str());
         } else {
             // The cursor far off the hotbar and the circuit, so nothing is hovered.
             session.GetInput().SetCursor(pxPoint(width - 1.0, height - 1.0));
+            pixie::World& world = session.GetWorld();
+            auto& bench = dynamic_cast<LogicSandboxProject&>(session.GetProject()).GetSandbox();
+            if (example) bench.ChooseCatalogEntry(world, *example);
+            if (reopenLast || example) {
+                session.Advance(1.0 / 60.0);
+                if (example && bench.Lesson() != example) {
+                    std::fprintf(stderr, "Example failed: %s\n", bench.Message().c_str());
+                    return 1;
+                }
+            }
+            bench.GetPanel().SetShowWires(wires);
+            if (bench.GetPanel().Paused() != paused) bench.GetPanel().TogglePause();
+            if (!example && !paused) bench.GetPanel().SetSlowWires(false);
+            std::size_t pieceCount = 0;
+            std::size_t wireCount = 0;
+            world.Each<const Piece>([&](pixie::Entity, const Piece&) { ++pieceCount; });
+            world.Each<const WireState>([&](pixie::Entity, const WireState&) { ++wireCount; });
+            std::printf("Loaded %zu pieces and %zu wires\n", pieceCount, wireCount);
+            // The first pinpad at the top, or else in a chip (a device's).
+            pixie::Entity pinpad;
+            world.Each<const Piece>([&](pixie::Entity piece, const Piece& p) {
+                if (p.kind == PieceKind::Pinpad && (!pinpad || (pinpad.Has<Inside>() && !piece.Has<Inside>()))) {
+                    pinpad = piece;
+                }
+            });
+            // Whether the pinpad has sent everything, no button is down, and nothing is left to happen;
+            // never before the first step, which gives the pieces their state.
+            bool begun = false;
+            const auto settled = [&] {
+                bool still = begun;
+                world.Each<const Piece, const PieceState>([&](pixie::Entity, const Piece& p, const PieceState& state) {
+                    still = still && !state.dirty && !(p.kind == PieceKind::Button && state.level) &&
+                            !(p.kind == PieceKind::Pinpad && (state.phase != 0 || !state.presses.empty()));
+                });
+                world.Each<const WireState>([&](pixie::Entity, const WireState& state) { still = still && state.pending.empty(); });
+                return still;
+            };
+            const auto button = [&](std::string_view label) {
+                pixie::Entity found;
+                world.Each<const Piece>([&](pixie::Entity piece, const Piece& p) {
+                    if (p.kind == PieceKind::Button && p.label == label && (!found || (found.Has<Inside>() && !piece.Has<Inside>()))) {
+                        found = piece;
+                    }
+                });
+                return found;
+            };
+            std::size_t next = 0;
+            pixie::Entity held;
             for (double t = 0.0; t < seconds; t += 1.0 / 60.0) {
+                if (held) {
+                    HoldButton(held, false);
+                    held = {};
+                } else if (next < keys.size() && settled()) {
+                    if (keys[next] == 'A' || keys[next] == '=') {
+                        held = button(keys[next] == 'A' ? "AC" : "compute");
+                        if (held) {
+                            HoldButton(held, true);
+                        }
+                        ++next;
+                    } else if (keys[next] == '-' || keys[next] == '+') {
+                        world.Each<Piece, PieceState>([&](pixie::Entity piece, Piece& p, PieceState& state) {
+                            if ((p.kind == PieceKind::In || p.kind == PieceKind::Power) && p.label == "SUB") {
+                                p.on = keys[next] == '-';
+                                UpdateLook(piece, false);
+                                state.dirty = true;
+                            }
+                        });
+                        ++next;
+                    } else {
+                        // The pinpad's keys up to the next button, all at once: they wait their turn.
+                        for (; next < keys.size() && std::string_view("A=-+").find(keys[next]) == std::string_view::npos; ++next) {
+                            const char key = keys[next];
+                            if (!pinpad) {
+                                continue;
+                            }
+                            if (key >= '0' && key <= '9') {
+                                PressPinpad(pinpad, key - '0');
+                            } else if (key == 'C' || key == 'c') {
+                                PressPinpad(pinpad, kPinpadClear);
+                            } else if (key == 'K' || key == 'k') {
+                                PressPinpad(pinpad, kPinpadOk);
+                            }
+                        }
+                    }
+                }
+                session.Advance(1.0 / 60.0);
+                begun = true;
+            }
+            // The chips named revealed in place, as their gears would; paths apart by commas, each from
+            // the top.
+            for (std::string_view paths = reveal; !paths.empty();) {
+                const std::size_t comma = paths.find(',');
+                std::string_view rest = paths.substr(0, comma);
+                paths = comma == std::string_view::npos ? std::string_view() : paths.substr(comma + 1);
+                while (!rest.empty()) {
+                    const std::size_t slash = rest.find('/');
+                    const std::string_view name = rest.substr(0, slash);
+                    rest = slash == std::string_view::npos ? std::string_view() : rest.substr(slash + 1);
+                    PlaceContents(world, nullptr);
+                    pixie::Entity chip;
+                    world.Each<const Chip>([&](pixie::Entity entity, const Chip& c) {
+                        if (!chip && c.name == name && OnView(entity)) {
+                            chip = entity;
+                        }
+                    });
+                    if (!chip) {
+                        std::fprintf(stderr, "no chip \"%.*s\" on view\n", static_cast<int>(name.size()), name.data());
+                        break;
+                    }
+                    if (chip.Get<Chip>().board) RevealCircuitBoard(world, chip, true);
+                    else RevealChip(world, chip, true);
+                }
+            }
+            // Into the chips named, as a double click would go.
+            bool entered = false;
+            if (auto* game = dynamic_cast<LogicSandboxProject*>(&session.GetProject()); game != nullptr && !inside.empty()) {
+                std::string_view rest = inside;
+                while (!rest.empty()) {
+                    const std::size_t slash = rest.find('/');
+                    const std::string_view name = rest.substr(0, slash);
+                    rest = slash == std::string_view::npos ? std::string_view() : rest.substr(slash + 1);
+                    pixie::Entity chip;
+                    world.Each<const Chip>([&](pixie::Entity entity, const Chip& c) {
+                        if (!chip && c.name == name && OnView(entity)) {
+                            chip = entity;
+                        }
+                    });
+                    if (!chip) {
+                        std::fprintf(stderr, "no chip \"%.*s\" on view\n", static_cast<int>(name.size()), name.data());
+                        break;
+                    }
+                    game->GetSandbox().Enter(world, session.GetCamera(), chip);
+                    if (const std::optional<Framing> framing = game->GetSandbox().TakeFraming()) {
+                        session.GetCamera().SetCenter(framing->center);
+                        session.GetCamera().SetZoom(framing->zoom);
+                    }
+                    entered = true;
+                }
+            }
+            if ((!entered && !reopenLast && !example) || framed) {
+                session.GetCamera().SetCenter(center);
+                session.GetCamera().SetZoom(zoom);
+            }
+            // The cursor on the point asked, for a step, so the game sees it there.
+            if (hover) {
+                session.GetInput().SetCursor(session.GetCamera().WorldToScreen(*hover));
                 session.Advance(1.0 / 60.0);
             }
-            session.GetCamera().SetCenter(center);
-            session.GetCamera().SetZoom(zoom);
+            if (catalog) {
+                bench.OpenCatalog(*catalog);
+                for (const char c : search) session.GetInput().AddTextInput(static_cast<char32_t>(c));
+                session.Advance(1.0 / 60.0);
+            }
             // Two frames: the first lets the game open or close chips for the new zoom.
             session.RenderToTarget();
             if (frames > 0) {
@@ -107,29 +322,21 @@ int main(int argc, char** argv) {
                     stepping += stepped - start;
                 }
                 const auto ms = [&](Clock::duration d) { return std::chrono::duration<double, std::milli>(d).count() / frames; };
-                std::printf("%d frames at zoom %g: step %.3f ms, draw %.3f ms a frame\n", frames, zoom, ms(stepping), ms(drawing));
+                std::printf("%d frames at zoom %g: step %.3f ms, draw %.3f ms a frame\n", frames,
+                            session.GetCamera().Zoom(), ms(stepping), ms(drawing));
             }
-            const unsigned texture = session.RenderToTarget();
-            std::vector<std::uint8_t> pixels(static_cast<std::size_t>(width) * height * 4);
-            glGetTextureImage(texture, 0, GL_RGBA, GL_UNSIGNED_BYTE, static_cast<GLsizei>(pixels.size()), pixels.data());
-            // The texture's first row is the image's bottom; the PNG's is its top. Opaque, as on screen.
-            std::vector<std::uint8_t> rows(pixels.size());
-            const std::size_t stride = static_cast<std::size_t>(width) * 4;
-            for (int y = 0; y < height; ++y) {
-                std::copy_n(pixels.data() + static_cast<std::size_t>(height - 1 - y) * stride, stride,
-                            rows.data() + static_cast<std::size_t>(y) * stride);
-            }
-            for (std::size_t i = 3; i < rows.size(); i += 4) {
-                rows[i] = 255;
-            }
-            if (pixie::WriteFileBytes(argv[2], pixie::EncodePng(width, height, rows))) {
-                std::printf("wrote %s\n", argv[2]);
-                result = 0;
+            if (pixie::RenderTarget capture; capture.Create({width, height})) {
+                capture.Bind();
+                session.Render(session.Alpha());
+                const bool saved = pixie::SaveFramebufferPng(argv[2], capture.Size());
+                pixie::RenderTarget::BindDefault();
+                if (saved) {
+                    std::printf("wrote %s\n", argv[2]);
+                    result = 0;
+                }
             }
         }
         session.Stop();
     }
-    glfwDestroyWindow(window);
-    glfwTerminate();
     return result;
 }
