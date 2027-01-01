@@ -40,10 +40,10 @@ def package(sdk, manifest_file, export, dist):
         name = path.relative_to(ROOT).as_posix()
         if name not in files or digest(path) != digest(files[name]):
             raise ValueError(f"Missing or stale catalog document {name}")
-    for name in ("LogicSandbox.pixie", "scenes/start.scene", "assets/inter-regular.ttf"):
+    for name in ("LogicSandbox.pixie", "scenes/start.scene", "assets/inter-regular.ttf", "assets/inter-license.txt"):
         if digest(ROOT / name) != digest(files[name]):
             raise ValueError(f"Stale project file {name}")
-    for name in ("GUIDE.md", "COMPONENTS.md", "PROCESSOR.md", "docs/handbook/cpu-loop.png",
+    for name in ("LICENSE", "GUIDE.md", "COMPONENTS.md", "PROCESSOR.md", "docs/handbook/cpu-loop.png",
                  "docs/handbook/stages.png", BOOK.as_posix()):
         files[name] = ROOT / name
     for path in (sdk / "notices").rglob("*"):

@@ -261,6 +261,7 @@ class Book:
         self.c.setTitle("LogicSandbox | Digital logic handbook")
         self.c.setAuthor("LogicSandbox")
         self.c.setSubject("137 component builds, an instruction set and a working 4-bit CPU")
+        self.c.setKeywords("LogicSandbox, digital logic, processor lab, MIT License")
         self.shots = shots
         self.items = lessons()
         self.sheets = {}
@@ -292,7 +293,7 @@ class Book:
             for child in circuit(key)["meta"]["uses"]:
                 if child not in queue:
                     queue.append(child)
-        self.count = page - 1
+        self.count = page  # The final page carries the project license.
 
     def rect(self, x, y, w, h, color):
         self.c.setFillColor(HexColor(color))
@@ -384,12 +385,13 @@ class Book:
                                   ("5-6     Buses and functional units", "index-2", self.first_index+2),
                                   ("7.1-7.3     Fetch, decode and control", "index-3", self.first_index+3),
                                   ("7.4-7.5     Flow and pipeline", "index-4", self.first_index+4),
-                                  ("Wiring sheets for chips and systems", "wiring-0", self.section_start + len(self.items))):
+                                  ("Wiring sheets for chips and systems", "wiring-0", self.section_start + len(self.items)),
+                                  ("MIT License", "license", self.count)):
             self.line(L, y+21, R, y+21)
             self.text(title, L+2, y, 11.6)
             self.text(f"{page:03}", R-2, y, 11, "Helvetica-Bold", GREEN, align="right")
             self.link(mark, L, y-6, R-L, 26)
-            y -= 28
+            y -= 26
         self.rect(L, 71, R-L, 182, SKY)
         self.text("Read a wiring sheet", L+17, 224, 14, "Helvetica-Bold", GREEN)
         self.para("Each U number identifies one part on that sheet. B=U03.Q means wire output Q of part U03 to input B of this part. A single-output source needs only its U number. Numbered pins start at zero. X and Y on an isolated crossing are the horizontal and vertical channels.",
@@ -684,6 +686,23 @@ class Book:
                 self.link("start", R-110, 56, 110, 20)
                 self.finish()
 
+    def license_page(self):
+        title, credit, *terms = (ROOT / "LICENSE").read_text(encoding="utf-8").strip().split("\n\n")
+        self.header("license", "PROJECT     /     SHARING AND REUSE", title)
+        self.text(title, L, 746, 30, "Helvetica-Bold")
+        self.text(credit, L, 709, 13, "Helvetica-Bold", GREEN)
+        y = 658
+        for text in terms:
+            y = self.para(text, L, y, R-L, 11.5, 18, limit=303) - 22
+        self.line(L, 270, R, 270)
+        self.rect(L, 87, R-L, 153, SKY)
+        self.text("Sharing a lesson", L+17, 210, 15, "Helvetica-Bold", GREEN)
+        self.para("The MIT License covers the original LogicSandbox circuits, code, examples, artwork and documentation. Keep this page with the handbook. Include LICENSE with copies of the project.",
+                  L+17, 184, R-L-34, 10.8, 15.5, limit=147)
+        self.para("Inter is licensed under the SIL Open Font License 1.1. The Windows download includes assets/inter-license.txt and the notices folder for bundled dependencies.",
+                  L+17, 124, R-L-34, 10.5, 14.5, limit=94)
+        self.finish()
+
     def render(self):
         self.cover()
         self.start()
@@ -694,6 +713,7 @@ class Book:
         for item in self.items:
             self.lesson(item)
         self.appendix()
+        self.license_page()
         assert self.c.getPageNumber() == self.count + 1
         self.c.save()
         print(f"{self.count} pages, {len(self.items)} builds and {len(self.sheets)} chip wiring lists")

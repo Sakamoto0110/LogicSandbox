@@ -122,6 +122,8 @@ def check_pdf(path: Path):
     def sheet(key):
         return sheets[key][0]
 
+    notice = " ".join((ROOT / "LICENSE").read_text(encoding="utf-8").split())
+    verify(notice in text[len(pages)] and len(pages) in dest[2], "Missing license text or contents link")
     verify(len(sheets) == 134, f"Expected 134 wiring lists, found {len(sheets)}")
     first_index = 9 + len(course)
     first_build = min(n for n, body in text.items() if "BUILD 001 / " in body)
